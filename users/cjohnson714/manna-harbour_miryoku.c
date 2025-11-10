@@ -80,7 +80,7 @@ combo_t                key_combos[COMBO_COUNT] = {COMBO(thumbcombos_base_right, 
                                                   COMBO(thumbcombos_fun, KC_APP)};
 #endif
 
-#include "socd_cleaner.h"
+/* #include "socd_cleaner.h"
 
 socd_cleaner_t socd_v = {{KC_W, KC_S}, SOCD_CLEANER_LAST};
 socd_cleaner_t socd_h = {{KC_A, KC_D}, SOCD_CLEANER_LAST};
@@ -98,7 +98,7 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
 layer_state_t default_layer_state_set_user(layer_state_t state) {
     socd_cleaner_enabled = IS_LAYER_ON_STATE(state, TAP);
     return state;
-}
+} */
 
 #ifdef FLOW_TAP_TERM
 uint16_t get_flow_tap_term(uint16_t keycode, keyrecord_t *record, uint16_t prev_keycode) {
