@@ -8,4 +8,4 @@ AUTO_SHIFT_ENABLE = no
 MIRYOKU_ALPHAS = QWERTY
 MIRYOKU_NAV = VI
 
-SRC += socd_cleaner.c
+# SRC += socd_cleaner.c
