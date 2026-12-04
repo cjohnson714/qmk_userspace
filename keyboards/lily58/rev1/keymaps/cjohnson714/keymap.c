@@ -11,7 +11,7 @@ oled_rotation_t oled_init_user(oled_rotation_t rotation) {
     return OLED_ROTATION_180;  // flips the display 180 degrees if offhand
   return rotation;
 }
-enum layers { BASE, EXTRA, TAP, BUTTON, NAV, MOUSE, MEDIA, NUM, SYM, FUN };
+enum layers { BASE, EXTRA, TAP, BUTTON, NAV, MOUSE, MEDIA, NUM, SYM, FUN, WOW };  // same order as MIRYOKU_LAYER_LIST
 const char *read_logo(void);
 
 bool oled_task_user(void) {
@@ -49,6 +49,9 @@ bool oled_task_user(void) {
         break;
       case FUN:
         oled_write_ln_P(PSTR("Fun"), false);
+        break;
+      case WOW:
+        oled_write_ln_P(PSTR("WoW"), false);
         break;
       default:
         oled_write_ln_P(PSTR("Undefined"), false);

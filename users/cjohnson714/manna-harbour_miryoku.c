@@ -80,29 +80,52 @@ combo_t                key_combos[COMBO_COUNT] = {COMBO(thumbcombos_base_right, 
                                                   COMBO(thumbcombos_fun, KC_APP)};
 #endif
 
-/* #include "socd_cleaner.h"
+// Getreuer's SOCD Cleaner module, on the WoW layer only: when two opposing
+// ESDF keys are held, the last one pressed wins instead of both cancelling.
+// Game stays plain: E and F are action keys in WASD games, and Counter-Strike
+// kicks players who use SOCD filtering.
+socd_cleaner_t socd_opposing_pairs[] = {
+    {{KC_E, KC_D}, SOCD_CLEANER_LAST},
+    {{KC_S, KC_F}, SOCD_CLEANER_LAST},
+};
 
-socd_cleaner_t socd_v = {{KC_W, KC_S}, SOCD_CLEANER_LAST};
-socd_cleaner_t socd_h = {{KC_A, KC_D}, SOCD_CLEANER_LAST};
+// Getreuer's Sentence Case capitalizes the first letter of each sentence.
+// It pauses on the game layers, where letters are abilities, and comes back
+// as you left it when you return to typing.
+static bool in_game              = false;
+static bool sentence_case_was_on = true;
 
-bool process_record_user(uint16_t keycode, keyrecord_t *record) {
-    if (!process_socd_cleaner(keycode, record, &socd_v)) {
-        return false;
-    }
-    if (!process_socd_cleaner(keycode, record, &socd_h)) {
-        return false;
-    }
-    // Your macros...
-    return true;
-}
 layer_state_t default_layer_state_set_user(layer_state_t state) {
-    socd_cleaner_enabled = IS_LAYER_ON_STATE(state, TAP);
+    const bool game = IS_LAYER_ON_STATE(state, U_TAP) || IS_LAYER_ON_STATE(state, U_WOW);
+    socd_cleaner_enabled = IS_LAYER_ON_STATE(state, U_WOW);
+    if (game && !in_game) {
+        sentence_case_was_on = is_sentence_case_on();
+        sentence_case_off();
+    } else if (!game && in_game && sentence_case_was_on) {
+        sentence_case_on();
+    }
+    in_game = game;
     return state;
-} */
+}
+
+// No autocorrect on the game layers: there, letters are abilities and movement,
+// and a match (the default list has "refered", all WoW keys) would send
+// Backspace plus extra letters, firing abilities you didn't press.
+bool process_autocorrect_user(uint16_t *keycode, keyrecord_t *record, uint8_t *typo_buffer_size, uint8_t *mods) {
+    if (IS_LAYER_ON_STATE(default_layer_state, U_TAP) || IS_LAYER_ON_STATE(default_layer_state, U_WOW)) {
+        return false;
+    }
+    return process_autocorrect_default_handler(keycode, record, typo_buffer_size, mods);
+}
+
+void keyboard_post_init_user(void) {
+    socd_cleaner_enabled = IS_LAYER_ON_STATE(default_layer_state, U_WOW);
+}
 
 #ifdef FLOW_TAP_TERM
 uint16_t get_flow_tap_term(uint16_t keycode, keyrecord_t *record, uint16_t prev_keycode) {
-    if (is_flow_tap_key(keycode) && is_flow_tap_key(prev_keycode)) {
+    if (is_flow_tap_key(keycode) && is_flow_tap_key(prev_keycode) &&
+        (get_mods() & (MOD_MASK_CG | MOD_BIT_LALT)) == 0) {
         switch (keycode) {
             // QWERTY Layer
             case LGUI_T(KC_A):

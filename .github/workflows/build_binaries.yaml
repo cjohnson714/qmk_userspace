@@ -1,20 +1,82 @@
-name: Build QMK firmware
+name: Build firmware
 
-on: [push, workflow_dispatch]
+# Builds on every push, by hand (Actions > Build firmware > Run workflow), and
+# once a day against the newest QMK. A new release appears only when the
+# firmware itself changed, so a new release means: flash it.
+on:
+  push:
+  workflow_dispatch:
+  schedule:
+    - cron: '37 9 * * *'   # 09:37 UTC every day
 
 permissions:
   contents: write
 
+concurrency:
+  group: firmware
+
 jobs:
   build:
-    name: 'QMK Userspace Build'
-    uses: qmk/.github/.github/workflows/qmk_userspace_build.yml@main
-    with:
-      qmk_repo: qmk/qmk_firmware
-      qmk_ref: master
+    runs-on: ubuntu-latest
+    env:
+      KEYBOARD: lily58/rev1
+      KEYMAP: cjohnson714
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Check out your userspace
+        uses: actions/checkout@v6
+        with:
+          path: userspace
 
-  publish:
-    name: 'QMK Userspace Publish'
-    uses: qmk/.github/.github/workflows/qmk_userspace_publish.yml@main
-    if: always() && !cancelled()
-    needs: build
+      - name: Check out QMK master
+        uses: actions/checkout@v6
+        with:
+          repository: qmk/qmk_firmware
+          ref: master
+          path: qmk_firmware
+          submodules: recursive
+
+      - name: Install the AVR toolchain and QMK CLI
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q gcc-avr avr-libc binutils-avr
+          python3 -m pip install --user --break-system-packages -q qmk -r qmk_firmware/requirements.txt
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Build
+        run: |
+          qmk config user.qmk_home="$GITHUB_WORKSPACE/qmk_firmware" user.overlay_dir="$GITHUB_WORKSPACE/userspace"
+          cd userspace
+          qmk compile -kb "$KEYBOARD" -km "$KEYMAP" -e SKIP_VERSION=yes
+
+      - name: Release if the firmware changed
+        working-directory: userspace
+        run: |
+          HEX="$(echo "$KEYBOARD" | tr / _)_${KEYMAP}.hex"
+          NEW=$(sha256sum "$HEX" | cut -d' ' -f1)
+          QMK=$(git -C ../qmk_firmware rev-parse HEAD)
+          LAST=$(gh release view --repo "$GITHUB_REPOSITORY" --json body -q .body 2>/dev/null || true)
+          OLD=$(printf '%s\n' "$LAST" | sed -n 's/^firmware sha256: //p')
+          OLD_QMK=$(printf '%s\n' "$LAST" | sed -n 's/^qmk: //p')
+          if [ "$NEW" = "$OLD" ] && [ "$GITHUB_EVENT_NAME" != workflow_dispatch ]; then
+            echo "Firmware is identical to the last release. Nothing to flash."
+            exit 0
+          fi
+          {
+            echo "Flash this on both halves."
+            echo
+            case "$GITHUB_EVENT_NAME" in
+              schedule) echo "Why: a QMK update changed your compiled firmware." ;;
+              push)     echo "Why: you pushed a change." ;;
+              *)        echo "Why: built by hand." ;;
+            esac
+            if [ -n "$OLD_QMK" ] && [ "$OLD_QMK" != "$QMK" ]; then
+              echo
+              echo "QMK changes since your last firmware: https://github.com/qmk/qmk_firmware/compare/${OLD_QMK}...${QMK}"
+            fi
+            echo
+            echo "qmk: $QMK"
+            echo "firmware sha256: $NEW"
+          } > notes.md
+          gh release create "fw-$(date -u +%Y%m%d-%H%M)-${QMK:0:7}" "$HEX" \
+            --repo "$GITHUB_REPOSITORY" --title "Firmware $(date -u +%F)" --notes-file notes.md
