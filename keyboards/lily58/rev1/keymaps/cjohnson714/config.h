@@ -5,6 +5,10 @@
 
 #pragma once
 
+// The USB cable goes into the right half (the left half's port is worn).
+// Flash both halves with this: the right half leads, the left one follows.
+#define MASTER_RIGHT
+
 #define XXX KC_NO
 
 #define LAYOUT_miryoku(\
