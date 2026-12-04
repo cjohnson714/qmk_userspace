@@ -8,4 +8,10 @@ AUTO_SHIFT_ENABLE = no
 MIRYOKU_ALPHAS = QWERTY
 MIRYOKU_NAV = VI
 
-# SRC += socd_cleaner.c
+# Space savers: the Pro Micro is nearly full, and QMK grows a little each release.
+# None of these features are used here.
+MAGIC_ENABLE = no
+SPACE_CADET_ENABLE = no
+GRAVE_ESC_ENABLE = no
+CONSOLE_ENABLE = no
+COMMAND_ENABLE = no
