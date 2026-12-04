@@ -7,8 +7,8 @@
 #ifdef OLED_ENABLE
 
 oled_rotation_t oled_init_user(oled_rotation_t rotation) {
-  if (!is_keyboard_master())
-    return OLED_ROTATION_180;  // flips the display 180 degrees if offhand
+  if (!is_keyboard_left())
+    return OLED_ROTATION_180;  // the right half's screen is mounted upside down
   return rotation;
 }
 enum layers { BASE, EXTRA, TAP, BUTTON, NAV, MOUSE, MEDIA, NUM, SYM, FUN, WOW };  // same order as MIRYOKU_LAYER_LIST
