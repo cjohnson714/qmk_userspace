@@ -6,6 +6,7 @@
 
 #ifdef OLED_ENABLE
 #include "transactions.h"
+#include "i2c_master.h"
 #include "soft_font.c"
 #include "oled_art.h"
 
@@ -16,8 +17,8 @@ enum layers { BASE, TAP, BUTTON, NAV, MOUSE, NUM, SYM, FUN, WOW };  // same orde
 static const char NAMES[][7] PROGMEM = {"Qwerty", "Game", "Button", "Nav", "Window", "Num", "Sym", "Fun", "WoW"};
 
 #define BRIGHT 128          // while typing
-#define DIM 8               // after 15 s idle
-#define DIM_MS 15000
+#define DIM 0               // after 30 s idle: as low as the panel goes
+#define DIM_MS 30000
 #define OFF_MS 300000       // dark after 5 min idle
 
 // What the right half (USB) sends the left half.
@@ -189,7 +190,16 @@ bool oled_task_user(void) {
   oled_on();
   static uint8_t lvl;  // full brightness at once, a slow fade down to dim
   uint8_t want = idle < DIM_MS ? BRIGHT : DIM;
-  if (lvl != want) oled_set_brightness(lvl = lvl < want || lvl - want < 4 ? want : lvl - 4);
+  if (lvl != want) {
+    oled_set_brightness(lvl = lvl < want || lvl - want < 4 ? want : lvl - 4);
+    // At the bottom, go past what contrast alone can do: shorter pre-charge, lower VCOMH.
+    static bool deep;
+    if ((lvl == DIM) != deep) {
+      deep = lvl == DIM;
+      const uint8_t cmd[] = {0x00, 0xD9, deep ? 0x11 : 0xF1, 0xDB, deep ? 0x00 : 0x20};
+      i2c_transmit(OLED_DISPLAY_ADDRESS << 1, cmd, sizeof(cmd), 100);
+    }
+  }
 
   static uint16_t tick_at;
   static status_t drawn;

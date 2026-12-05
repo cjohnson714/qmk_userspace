@@ -15,7 +15,7 @@ Every key has a reason. When adding something, it has to fit these.
 
 ## Screens
 
-Left: layer, held mods (heart Shift, star Ctrl, moon Alt, planet Win), Autocorrect / Sentence Case / Caps Word, and a big popup when a toggle flips. Right: a moon, stars and a planet; each key sparkles, Enter sends a shooting star, the hearts fill with typing speed (eight at 120 wpm). Medium while typing, dim after 15 s, dark after 5 min, and everything drifts a pixel every few minutes so nothing burns in.
+Left: layer, held mods (heart Shift, star Ctrl, moon Alt, planet Win), Autocorrect / Sentence Case / Caps Word, and a big popup when a toggle flips. Right: a moon, stars and a planet; each key sparkles, Enter sends a shooting star, the hearts fill with typing speed (eight at 120 wpm). Medium while typing, as dim as the panel goes after 30 s, dark after 5 min, and everything drifts a pixel every few minutes so nothing burns in.
 
 The art lives in `keyboards/lily58/rev1/keymaps/cjohnson714/art/`: edit `oled.py`, run `export.py`, rebuild.
 
