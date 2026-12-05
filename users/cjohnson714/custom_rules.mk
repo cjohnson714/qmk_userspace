@@ -17,3 +17,4 @@ CONSOLE_ENABLE = no
 COMMAND_ENABLE = no
 KEY_OVERRIDE_ENABLE = no   # Shift+Caps Word is handled in process_record_user
 MOUSEKEY_ENABLE = no       # no mouse keys: a real mouse is used
+EXTRAKEY_ENABLE = no       # no media keys (volume, play/pause, mute)

@@ -1,3 +1,30 @@
+# Lily58 · Miryoku (cjohnson714)
+
+Miryoku on a Lily58, QWERTY, USB in the right half. Flash both halves.
+
+## Layout rules
+
+Every key has a reason. When adding something, it has to fit these.
+
+1. **Thumbs tap the same thing on every layer:** Esc, Space, Tab (left), Enter, Backspace, Delete (right). Only the hold changes: on Base a held thumb is a layer, in games it is a modifier.
+2. **Base is a 36-key Miryoku.** No finger reaches past one key from home. The number row, outer columns and outer thumbs are only used on the game layers.
+3. **Only keys you never spam get a hold.** A tap-hold key fires on release and turns into its hold if you roll into the next key. Esc qualifies (tap Esc, hold Shift in games). Space, Tab and ability keys never get one.
+4. **One combat modifier in WoW: Shift, held on the Esc thumb.** Ctrl is for rare and panic binds, Alt only for out-of-combat things.
+5. **The game pinky column is the standard PC corner:** Alt, Ctrl, Shift, for games that expect Shift to sprint and Ctrl to crouch. The outer left thumb is Win, the right bottom corner is `\` (Shift: `|`).
+6. **Game and WoW are the same keys.** WoW adds SOCD on E/D and S/F; both pause Autocorrect and Sentence Case.
+
+## Screens
+
+Left: layer, held mods (heart Shift, star Ctrl, moon Alt, planet Win), Autocorrect / Sentence Case / Caps Word, and a big popup when a toggle flips. Right: a moon, stars and a planet; each key sparkles, Enter sends a shooting star, the hearts fill with typing speed (eight at 120 wpm). Medium while typing, dim after 15 s, dark after 5 min, and everything drifts a pixel every few minutes so nothing burns in.
+
+The art lives in `keyboards/lily58/rev1/keymaps/cjohnson714/art/`: edit `oled.py`, run `export.py`, rebuild.
+
+## Space
+
+The Pro Micro holds 28,672 bytes. Keep a few hundred free: QMK grows a little each release, and the daily build fails if it outgrows the chip. Already turned off because nothing here uses them: mouse keys, media keys, key overrides, magic, space cadet, grave escape, console, command.
+
+---
+
 # QMK Userspace
 
 This is a template repository which allows for an external set of QMK keymaps to be defined and compiled. This is useful for users who want to maintain their own keymaps without having to fork the main QMK repository.
