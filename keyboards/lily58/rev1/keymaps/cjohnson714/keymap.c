@@ -212,12 +212,13 @@ bool oled_task_user(void) {
   buf = (uint8_t *)oled_read_raw(0).current_element;
   memset(buf, 0, OLED_MATRIX_SIZE);
   if (is_keyboard_left()) draw_left(); else draw_right(idle < DIM_MS);
-  // Send only the 64-byte blocks that changed: compare a hash per block, and poke changed ones dirty.
-  static uint16_t sums[8];
-  for (uint8_t b = 0; b < 8; b++) {
+  // Send only the blocks that changed: compare a hash per block, and poke changed ones dirty.
+  static uint16_t sums[OLED_BLOCK_COUNT];
+  for (uint8_t b = 0; b < OLED_BLOCK_COUNT; b++) {
+    uint8_t *q = buf + b * OLED_BLOCK_SIZE;
     uint16_t s = 0;
-    for (uint8_t i = 0; i < 64; i++) s = (s << 1 | s >> 15) ^ buf[b * 64 + i];
-    if (s != sums[b]) { sums[b] = s; uint8_t v = buf[b * 64]; buf[b * 64] = ~v; oled_write_raw_byte(v, b * 64); }
+    for (uint8_t i = 0; i < OLED_BLOCK_SIZE; i++) s = (s << 1 | s >> 15) ^ q[i];
+    if (s != sums[b]) { sums[b] = s; uint8_t v = *q; *q = ~v; oled_write_raw_byte(v, b * OLED_BLOCK_SIZE); }
   }
   return false;
 }
