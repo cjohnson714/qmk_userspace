@@ -1,3 +1,3 @@
 {
-    "modules": ["getreuer/socd_cleaner", "getreuer/sentence_case"]
+    "modules": ["getreuer/socd_cleaner", "getreuer/sentence_case", "getreuer/select_word"]
 }
