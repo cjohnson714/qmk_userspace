@@ -49,7 +49,16 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
 
 // Shift + Caps Word = Caps Lock. Done by hand instead of a key override:
 // Key Overrides cost several hundred bytes for this one rule.
+static bool alt_tab_held = false;
+static uint16_t alt_tab_timer;
+
 bool process_record_user(uint16_t keycode, keyrecord_t *record) {
+    if ((keycode == U_ALT_TAB || keycode == U_ALT_STAB) && record->event.pressed) {
+        if (!alt_tab_held) { alt_tab_held = true; register_code(KC_LALT); }
+        alt_tab_timer = timer_read();
+        tap_code16(keycode == U_ALT_TAB ? KC_TAB : S(KC_TAB));
+        return false;
+    }
     if (keycode == CW_TOGG && record->event.pressed && (get_mods() & MOD_MASK_SHIFT)) {
         const uint8_t mods = get_mods();
         del_mods(MOD_MASK_SHIFT);
@@ -76,7 +85,7 @@ const uint16_t PROGMEM thumbcombos_sym[] = {KC_RPRN, KC_UNDS, COMBO_END};
 #    endif
 const uint16_t PROGMEM thumbcombos_fun[]       = {KC_SPC, KC_TAB, COMBO_END};
 combo_t                key_combos[COMBO_COUNT] = {COMBO(thumbcombos_base_right, LT(U_FUN, KC_DEL)),
-                                                  COMBO(thumbcombos_base_left, LT(U_MEDIA, KC_ESC)),
+                                                  COMBO(thumbcombos_base_left, KC_ESC),
                                                   COMBO(thumbcombos_nav, KC_DEL),
                                                   COMBO(thumbcombos_mouse, KC_BTN3),
                                                   COMBO(thumbcombos_media, KC_MUTE),
@@ -117,6 +126,14 @@ layer_state_t default_layer_state_set_user(layer_state_t state) {
     return state;
 }
 
+// Release Alt a second after the last Alt-Tab tap.
+void matrix_scan_user(void) {
+    if (alt_tab_held && timer_elapsed(alt_tab_timer) > 1000) {
+        unregister_code(KC_LALT);
+        alt_tab_held = false;
+    }
+}
+
 // No autocorrect on the game layers: there, letters are abilities and movement,
 // and a match (the default list has "refered", all WoW keys) would send
 // Backspace plus extra letters, firing abilities you didn't press.
@@ -127,10 +144,26 @@ bool process_autocorrect_user(uint16_t *keycode, keyrecord_t *record, uint8_t *t
     return process_autocorrect_default_handler(keycode, record, typo_buffer_size, mods);
 }
 
+#ifdef OLED_ENABLE
 void keymap_post_init(void);  // in keymap.c
+#endif
 void keyboard_post_init_user(void) {
+#ifdef OLED_ENABLE
     keymap_post_init();
+#endif
     socd_cleaner_enabled = IS_LAYER_ON_STATE(default_layer_state, U_WOW);
+}
+
+// Game layers: the 2nd thumb taps Esc (where Esc is on Base) and holds Shift.
+// Shift wins the moment any other key goes down, even one on the same hand.
+#define GAME_SHIFT_ESC LSFT_T(KC_ESC)
+bool get_hold_on_other_key_press(uint16_t keycode, keyrecord_t *record) {
+    return keycode == GAME_SHIFT_ESC;
+}
+bool get_chordal_hold(uint16_t tap_hold_keycode, keyrecord_t *tap_hold_record,
+                      uint16_t other_keycode, keyrecord_t *other_record) {
+    return tap_hold_keycode == GAME_SHIFT_ESC ||
+           get_chordal_hold_default(tap_hold_record, other_record);
 }
 
 #ifdef FLOW_TAP_TERM

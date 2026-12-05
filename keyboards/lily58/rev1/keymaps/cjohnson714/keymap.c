@@ -37,18 +37,16 @@ oled_rotation_t oled_init_user(oled_rotation_t rotation) {
     return OLED_ROTATION_180;  // the right half's screen is mounted upside down
   return rotation;
 }
-enum layers { BASE, EXTRA, TAP, BUTTON, NAV, MOUSE, MEDIA, NUM, SYM, FUN, WOW };  // same order as MIRYOKU_LAYER_LIST
+enum layers { BASE, TAP, BUTTON, NAV, MOUSE, NUM, SYM, FUN, WOW };  // same order as MIRYOKU_LAYER_LIST
 const char *read_logo(void);
 
 static const char *layer_name(void) {
   switch (shown.layer) {
     case BASE:   return PSTR("QWERTY");
-    case EXTRA:  return PSTR("Gallium");
     case TAP:    return PSTR("Game");
     case BUTTON: return PSTR("Button");
     case NAV:    return PSTR("Nav");
-    case MOUSE:  return PSTR("Mouse");
-    case MEDIA:  return PSTR("Media");
+    case MOUSE:  return PSTR("Window");
     case NUM:    return PSTR("Num");
     case SYM:    return PSTR("Sym");
     case FUN:    return PSTR("Fun");
@@ -57,31 +55,57 @@ static const char *layer_name(void) {
   }
 }
 
+// Draw s (up to 6 characters) at 3x size, with a small caption under it. The glyphs are
+// written normally, read back out of the screen buffer and scaled up, so no second font is needed.
+static void draw_big(const char *s, const char *caption_P, uint8_t caption_col) {
+  uint8_t n = strlen(s), g[36];
+  oled_clear();
+  oled_set_cursor(0, 0);
+  oled_write(s, false);
+  memcpy(g, oled_read_raw(0).current_element, 6 * n);
+  oled_clear();
+  for (uint8_t c = 0; c < 6 * n; c++) {
+    uint32_t v = 0;
+    for (uint8_t b = 0; b < 8; b++) if (g[c] & (1 << b)) v |= 7UL << (3 * b);
+    for (uint8_t k = 0; k < 3; k++) {
+      uint16_t x = (128 - 18 * n) / 2 + 3 * c + k;
+      for (uint8_t p = 0; p < 3; p++) oled_write_raw_byte(v >> (8 * p), p * 128 + x);
+    }
+  }
+  oled_set_cursor(caption_col, 3);
+  oled_write_P(caption_P, false);
+}
+
+#define SCREEN_ON_MS 10000  // both screens go dark after this long
+
 bool oled_task_user(void) {
-  if (!is_keyboard_left()) {  // right half: the Lily58 logo
+  if (!is_keyboard_left()) {  // right half: the Lily58 logo, while you're typing
+    if (last_input_activity_elapsed() > SCREEN_ON_MS) { oled_off(); return false; }
+    oled_on();
     oled_write(read_logo(), false);
     return false;
   }
-  // Left half: status, with a 1.5 s banner whenever a toggle flips.
+  // Left half: dark until a toggle, a lock key or the game layer changes, then on for 10 s.
+  // A toggle flipping shows big "AC ON" / "SC OFF" letters for 1.5 s first.
   static toggles_t drawn;
-  static bool first = true;
-  static uint16_t banner_at = 0;
-  static const char *banner = NULL;
+  static bool first = true, big_shown = false;
+  static uint16_t awake_at = 0, big_at = 0;
+  bool game = shown.layer == TAP || shown.layer == WOW;
+  bool wake = first || shown.leds != drawn.leds || (game && shown.layer != drawn.layer);
   if (!first && shown.autocorrect != drawn.autocorrect) {
-    banner = shown.autocorrect ? PSTR("  AUTOCORRECT  ON   ") : PSTR("  AUTOCORRECT  OFF  ");
-    banner_at = timer_read();
+    draw_big(shown.autocorrect ? "AC ON" : "AC OFF", PSTR("    AUTOCORRECT"), 0);
+    wake = big_shown = true; big_at = timer_read();
   } else if (!first && shown.sentence_case != drawn.sentence_case) {
-    banner = shown.sentence_case ? PSTR(" SENTENCE CASE  ON  ") : PSTR(" SENTENCE CASE  OFF ");
-    banner_at = timer_read();
+    draw_big(shown.sentence_case ? "SC ON" : "SC OFF", PSTR("   SENTENCE CASE"), 0);
+    wake = big_shown = true; big_at = timer_read();
   }
   drawn = shown; first = false;
-  if (banner && timer_elapsed(banner_at) < 1500) {
-    oled_clear();
-    oled_set_cursor(0, 1);
-    oled_write_P(banner, true);  // inverted, so it stands out
-    return false;
+  if (wake) { awake_at = timer_read(); oled_on(); }
+  if (timer_elapsed(awake_at) > SCREEN_ON_MS) { oled_off(); return false; }
+  if (big_shown) {
+    if (timer_elapsed(big_at) < 1500) return false;
+    big_shown = false; oled_clear();
   }
-  banner = NULL;
   oled_set_cursor(0, 0);
   oled_write_P(PSTR("Layer: "), false);
   oled_write_ln_P(layer_name(), false);

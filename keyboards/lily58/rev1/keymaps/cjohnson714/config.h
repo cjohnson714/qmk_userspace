@@ -12,6 +12,10 @@
 // The left screen shows status; the right half sends it in one small message (keymap.c).
 #define SPLIT_TRANSACTION_IDS_USER USER_SYNC_TOGGLES
 
+// Screens: as dim as they go, and their on/off timing is handled in keymap.c.
+#define OLED_BRIGHTNESS 0
+#define OLED_TIMEOUT 0
+
 #define XXX KC_NO
 
 #define LAYOUT_miryoku(\
