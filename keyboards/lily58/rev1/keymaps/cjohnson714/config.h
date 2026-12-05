@@ -9,6 +9,9 @@
 // Flash both halves with this: the right half leads, the left one follows.
 #define MASTER_RIGHT
 
+// The left screen shows status; the right half sends it in one small message (keymap.c).
+#define SPLIT_TRANSACTION_IDS_USER USER_SYNC_TOGGLES
+
 #define XXX KC_NO
 
 #define LAYOUT_miryoku(\

@@ -47,9 +47,18 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
 
 // shift functions
 
-const key_override_t capsword_key_override = ko_make_basic(MOD_MASK_SHIFT, CW_TOGG, KC_CAPS);
-
-const key_override_t *key_overrides[] = {&capsword_key_override};
+// Shift + Caps Word = Caps Lock. Done by hand instead of a key override:
+// Key Overrides cost several hundred bytes for this one rule.
+bool process_record_user(uint16_t keycode, keyrecord_t *record) {
+    if (keycode == CW_TOGG && record->event.pressed && (get_mods() & MOD_MASK_SHIFT)) {
+        const uint8_t mods = get_mods();
+        del_mods(MOD_MASK_SHIFT);
+        tap_code(KC_CAPS);
+        set_mods(mods);
+        return false;
+    }
+    return true;
+}
 
 // thumb combos
 
@@ -118,7 +127,9 @@ bool process_autocorrect_user(uint16_t *keycode, keyrecord_t *record, uint8_t *t
     return process_autocorrect_default_handler(keycode, record, typo_buffer_size, mods);
 }
 
+void keymap_post_init(void);  // in keymap.c
 void keyboard_post_init_user(void) {
+    keymap_post_init();
     socd_cleaner_enabled = IS_LAYER_ON_STATE(default_layer_state, U_WOW);
 }
 
