@@ -52,7 +52,13 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
 static bool alt_tab_held = false;
 static uint16_t alt_tab_timer;
 
+#ifdef OLED_ENABLE
+void keymap_on_press(uint16_t keycode, keyrecord_t *record);  // in keymap.c: sparkles, typing speed
+#endif
 bool process_record_user(uint16_t keycode, keyrecord_t *record) {
+#ifdef OLED_ENABLE
+    if (record->event.pressed) keymap_on_press(keycode, record);
+#endif
     if ((keycode == U_ALT_TAB || keycode == U_ALT_STAB) && record->event.pressed) {
         if (!alt_tab_held) { alt_tab_held = true; register_code(KC_LALT); }
         alt_tab_timer = timer_read();
@@ -171,7 +177,6 @@ uint16_t get_flow_tap_term(uint16_t keycode, keyrecord_t *record, uint16_t prev_
     if (is_flow_tap_key(keycode) && is_flow_tap_key(prev_keycode) &&
         (get_mods() & (MOD_MASK_CG | MOD_BIT_LALT)) == 0) {
         switch (keycode) {
-            // QWERTY Layer
             case LGUI_T(KC_A):
             case LALT_T(KC_S):
             case LT(U_BUTTON, KC_Z):
@@ -180,25 +185,10 @@ uint16_t get_flow_tap_term(uint16_t keycode, keyrecord_t *record, uint16_t prev_
             case LALT_T(KC_L):
             case LT(U_BUTTON, KC_SLSH):
             case ALGR_T(KC_DOT):
-
-            // Gallium Layer
-            case LGUI_T(KC_N):
-            case LALT_T(KC_R):
-            case LT(U_BUTTON, KC_X):
-            case ALGR_T(KC_Q):
-            case LGUI_T(KC_I):
-            case LALT_T(KC_E):
-            case LT(U_BUTTON, KC_DOT):
-            case ALGR_T(KC_SCLN):
                 return FLOW_TAP_TERM;
 
-            // QWERTY Layer
             case LCTL_T(KC_D):
             case LCTL_T(KC_K):
-
-            // Gallium Layer
-            case LCTL_T(KC_T):
-            case LCTL_T(KC_A):
                 return FLOW_TAP_TERM - 25;
         }
     }

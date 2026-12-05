@@ -12,9 +12,13 @@
 // The left screen shows status; the right half sends it in one small message (keymap.c).
 #define SPLIT_TRANSACTION_IDS_USER USER_SYNC_TOGGLES
 
-// Screens: as dim as they go, and their on/off timing is handled in keymap.c.
+// Screens: brightness and sleep are handled in keymap.c. Font: letters only.
 #define OLED_BRIGHTNESS 0
 #define OLED_TIMEOUT 0
+#undef OLED_FONT_H
+#define OLED_FONT_H "soft_font.c"
+#define OLED_FONT_START 65  // letters only, see soft_font.c
+#define OLED_FONT_END 122
 
 #define XXX KC_NO
 
