@@ -15,3 +15,4 @@ SPACE_CADET_ENABLE = no
 GRAVE_ESC_ENABLE = no
 CONSOLE_ENABLE = no
 COMMAND_ENABLE = no
+KEY_OVERRIDE_ENABLE = no   # Shift+Caps Word is handled in process_record_user
