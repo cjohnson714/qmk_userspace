@@ -36,6 +36,11 @@ jobs:
           path: qmk_firmware
           submodules: recursive
 
+      - name: Write secrets.h from the repository secrets
+        env:
+          SECRET_EMAIL: ${{ secrets.SECRET_EMAIL }}
+        run: printf '#pragma once\n#define SECRET_EMAIL "%s"\n' "$SECRET_EMAIL" > userspace/users/cjohnson714/secrets.h
+
       - name: Install the AVR toolchain and QMK CLI
         run: |
           sudo apt-get update -q

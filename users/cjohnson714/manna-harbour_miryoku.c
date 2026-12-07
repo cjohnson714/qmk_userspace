@@ -9,34 +9,6 @@
 
 // Additional Features double tap guard
 
-enum {
-    U_TD_BOOT,
-#define MIRYOKU_X(LAYER, STRING) U_TD_U_##LAYER,
-    MIRYOKU_LAYER_LIST
-#undef MIRYOKU_X
-};
-
-void u_td_fn_boot(tap_dance_state_t *state, void *user_data) {
-    if (state->count == 2) {
-        reset_keyboard();
-    }
-}
-
-#define MIRYOKU_X(LAYER, STRING)                                        \
-    void u_td_fn_U_##LAYER(tap_dance_state_t *state, void *user_data) { \
-        if (state->count == 2) {                                        \
-            default_layer_set((layer_state_t)1 << U_##LAYER);           \
-        }                                                               \
-    }
-MIRYOKU_LAYER_LIST
-#undef MIRYOKU_X
-
-tap_dance_action_t tap_dance_actions[] = {[U_TD_BOOT] = ACTION_TAP_DANCE_FN(u_td_fn_boot),
-#define MIRYOKU_X(LAYER, STRING) [U_TD_U_##LAYER] = ACTION_TAP_DANCE_FN(u_td_fn_U_##LAYER),
-                                          MIRYOKU_LAYER_LIST
-#undef MIRYOKU_X
-};
-
 // keymap
 
 const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
@@ -55,10 +27,36 @@ static uint16_t alt_tab_timer;
 #ifdef OLED_ENABLE
 void keymap_on_press(uint16_t keycode, keyrecord_t *record);  // in keymap.c: sparkles, typing speed
 #endif
+// Your email, for the Window layer. It lives in secrets.h, which git ignores (see secrets.example.h).
+#if __has_include("secrets.h")
+#    include "secrets.h"
+#endif
+#ifndef SECRET_EMAIL
+#    define SECRET_EMAIL ""
+#endif
+
+// Double-tap keys: the same key twice within this many ms. They replace Miryoku's tap dances,
+// which cost about 1 KB more for the same thing.
+#define DOUBLE_TAP_MS 300
+
 bool process_record_user(uint16_t keycode, keyrecord_t *record) {
 #ifdef OLED_ENABLE
     if (record->event.pressed) keymap_on_press(keycode, record);
 #endif
+    static uint16_t dt_key, dt_at;
+    if (keycode >= U_DT_BOOT && keycode <= U_DT_WOW) {
+        if (!record->event.pressed) return false;
+        if (keycode != dt_key || timer_elapsed(dt_at) > DOUBLE_TAP_MS) { dt_key = keycode, dt_at = timer_read(); return false; }
+        dt_key = 0;
+        if (keycode == U_DT_BOOT) reset_keyboard();
+        default_layer_set((layer_state_t)1 << (keycode == U_DT_BASE ? U_BASE : keycode == U_DT_TAP ? U_TAP : U_WOW));
+        return false;
+    }
+    if (record->event.pressed) dt_key = 0;  // anything in between breaks a double tap
+    if (keycode == U_EMAIL) {
+        if (record->event.pressed) SEND_STRING(SECRET_EMAIL);
+        return false;
+    }
     if ((keycode == U_ALT_TAB || keycode == U_ALT_STAB) && record->event.pressed) {
         if (!alt_tab_held) { alt_tab_held = true; register_code(KC_LALT); }
         alt_tab_timer = timer_read();

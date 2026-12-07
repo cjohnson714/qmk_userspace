@@ -9,7 +9,9 @@
 #include "miryoku_babel/miryoku_layer_list.h"
 
 // Super Alt-Tab: tap to open the window switcher, tap again to keep cycling.
-enum custom_keycodes { U_ALT_TAB = SAFE_RANGE, U_ALT_STAB };
+// U_DT_*: double-tap keys (hold a layer thumb, double-tap) for flashing mode and switching the
+// typing layer. U_EMAIL types SECRET_EMAIL (see secrets.example.h).
+enum custom_keycodes { U_ALT_TAB = SAFE_RANGE, U_ALT_STAB, U_DT_BOOT, U_DT_BASE, U_DT_TAP, U_DT_WOW, U_EMAIL };
 
 enum miryoku_layers {
 #define MIRYOKU_X(LAYER, STRING) U_##LAYER,

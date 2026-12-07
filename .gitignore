@@ -14,3 +14,12 @@
 compile_commands.json
 .clangd/
 .cache/
+
+# Personal text the Macro layer types (see users/cjohnson714/secrets.example.h)
+users/cjohnson714/secrets.h
+
+# Wallpaper fonts (see wallpaper/README.md) and its rendered output
+wallpaper/maple/
+wallpaper/*.ttf
+wallpaper/*.html
+wallpaper/*.png

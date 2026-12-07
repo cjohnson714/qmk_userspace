@@ -52,11 +52,14 @@ if __name__ == '__main__':
     outdir = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, 'mockups'); os.makedirs(outdir, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
         exe = build(tmp)
-        cases = [('Typing on Qwerty, autocorrect and sentence case on', state(0)),
-                 ('Nav, Ctrl + Shift held, Caps Word on', state(3, CTRL | SHIFT, cw=1, typing='type 25 160\n')),
-                 ('Number layer, Alt held, slow and steady', state(5, ALT, sc=0, typing='type 12 400\n')),
-                 ('Game: WASD, SOCD off', state(1, 0, socd=0, typing='run 2000\n')),
-                 ('WoW: ESDF, SOCD on, Shift held', state(8, SHIFT, socd=1, typing='type 20 250\n'))]
+        cases = [('Qwerty, typing: name left, held speed right', state(0, typing='type 40 110\n')),
+                 ('Qwerty, Ctrl + Shift held, Caps Word on', state(0, CTRL | SHIFT, cw=1)),
+                 ('Hold Nav: the right hand\'s keys appear on the right', state(3, CTRL, typing='')),
+                 ('Hold Symbol: the left hand\'s keys appear on the left, name moves right', state(6, typing='')),
+                 ('Hold Number', state(5, typing='')),
+                 ('Hold Function', state(7, typing='')),
+                 ('Hold Window', state(4, typing='')),
+                 ('WoW: ESDF with SOCD on, Shift held', state(8, SHIFT, socd=1, typing='type 20 250\n'))]
         imgs = []
         for lab, sc in cases:
             fr = {n: f for n, f, *_ in run(sc, tmp, exe)}; imgs.append(pair(fr['L'], fr['R']))
@@ -64,7 +67,7 @@ if __name__ == '__main__':
         def gif(frames, path):
             ims = [panel(f, 4).convert('P', palette=Image.ADAPTIVE, colors=16) for _, f, *_ in frames]
             ims[0].save(path, save_all=True, append_images=ims[1:], duration=40, loop=0, optimize=True)
-        gif(run('side left\nlayer 0\nac 1\nsc 1\nrun 600\nrec a 12 40\nlayer 3\nrec b 14 40\nmods 1\nrec c 10 40\nmods 3\nrec d 14 40\nmods 0\nlayer 6\nrec e 16 40\nlayer 0\nrec f 20 40\n', tmp, exe),
+        gif(run('side left\nlayer 0\nac 1\nsc 1\nrun 600\nrec a 12 40\nlayer 3\nrec b 14 40\nmods 8\nrec c 10 40\nmods 0\nlayer 0\nrec d 14 40\nlayer 6\nrec e 16 40\nlayer 0\nrec f 20 40\n', tmp, exe),
             os.path.join(outdir, 'left.gif'))
         gif(run('side right\nlayer 0\nrun 400\nrec a 10 40\ntype 60 90\nrec b 25 40\nmods 2\nrec c 12 40\nmods 0\nrun 4000\nrec d 25 40\n', tmp, exe),
             os.path.join(outdir, 'right.gif'))
