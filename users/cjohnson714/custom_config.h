@@ -21,7 +21,7 @@ KC_GRV,   KC_1,   KC_2,    KC_3,    KC_4,    KC_5,                     KC_6,    
 KC_LALT,   KC_Q,   KC_W,    KC_E,    KC_R,    KC_T,                     KC_Y,    KC_U,    KC_I,    KC_O,    KC_P,    KC_MINS, \
 KC_LCTL,  KC_A,   KC_S,    KC_D,    KC_F,    KC_G,                     KC_H,    KC_J,    KC_K,    KC_L,    KC_QUOT, KC_SCLN, \
 KC_LSFT,  KC_Z,   KC_X,    KC_C,    KC_V,    KC_B, KC_LBRC,  KC_RBRC,  KC_N,    KC_M,    KC_COMM, KC_DOT,  KC_SLSH,  KC_BSLS, \
-                        KC_LGUI, LSFT_T(KC_ESC), KC_SPC, KC_TAB, KC_ENT, KC_BSPC, KC_DEL, TD(U_TD_U_BASE)
+                        KC_LGUI, LSFT_T(KC_ESC), KC_SPC, KC_TAB, KC_ENT, KC_BSPC, KC_DEL, U_DT_BASE
 
 #if defined (KEYBOARD_lily58)
 
@@ -69,31 +69,32 @@ U_NP,              U_NP,              KC_ESC,            LT(U_NAV,KC_SPC),  LT(U
 
 // Add Autocorrect key toggle on the same hand as mod activation on bottom row pinky
 #define MIRYOKU_LAYER_NAV \
-TD(U_TD_BOOT),     TD(U_TD_U_TAP),    U_NU,  TD(U_TD_U_BASE),   TD(U_TD_U_WOW),              U_RDO,             U_PST,             U_CPY,             U_CUT,             U_UND,             \
+U_DT_BOOT,     U_DT_TAP,    U_NU,  U_DT_BASE,   U_DT_WOW,              U_RDO,             U_PST,             U_CPY,             U_CUT,             U_UND,             \
 KC_LGUI,           KC_LALT,           KC_LCTL,           KC_LSFT,           SENTENCE_CASE_TOGGLE,              KC_LEFT,           KC_DOWN,           KC_UP,             KC_RGHT,           CW_TOGG,           \
-AC_TOGG,              KC_ALGR,           TD(U_TD_U_NUM),    TD(U_TD_U_NAV),    SELWORD,              KC_HOME,           KC_PGDN,           KC_PGUP,           KC_END,            KC_INS,            \
+AC_TOGG,              KC_ALGR,           U_NA,    U_NA,    SELWORD,              KC_HOME,           KC_PGDN,           KC_PGUP,           KC_END,            KC_INS,            \
 U_NP,              U_NP,              U_NA,              U_NA,              SELWBAK,              KC_ENT,            KC_BSPC,           KC_DEL,            U_NP,              U_NP
-// Window layer (hold Tab; was Mouse): Windows snap, desktops, task view, screenshots, move to other monitor, Task Manager, emoji picker.
+// Window layer (hold Tab; was Mouse): Windows snap, desktops, task view, screenshots, move to other monitor,
+// Task Manager, emoji picker, and your email under the right pinky (from secrets.h).
 #define MIRYOKU_LAYER_MOUSE \
-TD(U_TD_BOOT),     TD(U_TD_U_TAP),    U_NU,  TD(U_TD_U_BASE),   TD(U_TD_U_WOW),    G(KC_TAB),         C(G(KC_LEFT)),     C(G(KC_RGHT)),     S(G(KC_S)),        G(KC_V),           \
+U_DT_BOOT,     U_DT_TAP,    U_NU,  U_DT_BASE,   U_DT_WOW,    G(KC_TAB),         C(G(KC_LEFT)),     C(G(KC_RGHT)),     S(G(KC_S)),        G(KC_V),           \
 KC_LGUI,           KC_LALT,           KC_LCTL,           KC_LSFT,           SENTENCE_CASE_TOGGLE, G(KC_LEFT),     G(KC_DOWN),        G(KC_UP),          G(KC_RGHT),        G(KC_D),           \
-AC_TOGG,           KC_ALGR,           TD(U_TD_U_SYM),    TD(U_TD_U_MOUSE),  U_NA,              U_ALT_TAB,         U_ALT_STAB,      G(KC_L),           C(S(KC_ESC)),      U_NU,              \
-U_NP,              U_NP,              U_NA,              U_NA,              U_NA,              S(G(KC_LEFT)),    S(G(KC_RGHT)),     G(KC_DOT),         U_NP,              U_NP
+AC_TOGG,           KC_ALGR,           U_NA,    U_NA,  U_NA,              U_ALT_TAB,         U_ALT_STAB,        G(KC_L),           C(S(KC_ESC)),      U_EMAIL,           \
+U_NP,              U_NP,              U_NA,              U_NA,              U_NA,              S(G(KC_LEFT)),    S(G(KC_RGHT)),     G(KC_DOT),           U_NP,              U_NP
 
 #define MIRYOKU_LAYER_NUM \
-KC_LBRC,           KC_7,              KC_8,              KC_9,              KC_RBRC,           TD(U_TD_U_WOW),   TD(U_TD_U_BASE),   U_NU,  TD(U_TD_U_TAP),    TD(U_TD_BOOT),     \
+KC_LBRC,           KC_7,              KC_8,              KC_9,              KC_RBRC,           U_DT_WOW,   U_DT_BASE,   U_NU,  U_DT_TAP,    U_DT_BOOT,     \
 KC_SCLN,           KC_4,              KC_5,              KC_6,              KC_EQL,            SENTENCE_CASE_TOGGLE,              KC_LSFT,           KC_LCTL,           KC_LALT,           KC_LGUI,           \
-KC_GRV,            KC_1,              KC_2,              KC_3,              KC_BSLS,           U_NA,              TD(U_TD_U_NUM),    TD(U_TD_U_NAV),    KC_ALGR,           AC_TOGG,              \
+KC_GRV,            KC_1,              KC_2,              KC_3,              KC_BSLS,           U_NA,              U_NA,    U_NA,    KC_ALGR,           AC_TOGG,              \
 U_NP,              U_NP,              KC_DOT,            KC_0,              KC_MINS,           KC_ENT,            KC_BSPC,           KC_DEL,              U_NP,              U_NP
 
 #define MIRYOKU_LAYER_SYM \
-KC_LCBR,           KC_AMPR,           KC_ASTR,           KC_LPRN,           KC_RCBR,           TD(U_TD_U_WOW),   TD(U_TD_U_BASE),   U_NU,  TD(U_TD_U_TAP),    TD(U_TD_BOOT),     \
+KC_LCBR,           KC_AMPR,           KC_ASTR,           KC_LPRN,           KC_RCBR,           U_DT_WOW,   U_DT_BASE,   U_NU,  U_DT_TAP,    U_DT_BOOT,     \
 KC_COLN,           KC_DLR,            KC_PERC,           KC_CIRC,           KC_PLUS,           SENTENCE_CASE_TOGGLE,              KC_LSFT,           KC_LCTL,           KC_LALT,           KC_LGUI,           \
-KC_TILD,           KC_EXLM,           KC_AT,             KC_HASH,           KC_PIPE,           U_NA,              TD(U_TD_U_SYM),    TD(U_TD_U_MOUSE),  KC_ALGR,           AC_TOGG,              \
+KC_TILD,           KC_EXLM,           KC_AT,             KC_HASH,           KC_PIPE,           U_NA,              U_NA,    U_NA,  KC_ALGR,           AC_TOGG,              \
 U_NP,              U_NP,              KC_LPRN,           KC_RPRN,           KC_UNDS,           U_NA,              U_NA,              U_NA,              U_NP,              U_NP
 
 #define MIRYOKU_LAYER_FUN \
-KC_F12,            KC_F7,             KC_F8,             KC_F9,             KC_PSCR,           TD(U_TD_U_WOW),   TD(U_TD_U_BASE),   U_NU,  TD(U_TD_U_TAP),    TD(U_TD_BOOT),     \
+KC_F12,            KC_F7,             KC_F8,             KC_F9,             KC_PSCR,           U_DT_WOW,   U_DT_BASE,   U_NU,  U_DT_TAP,    U_DT_BOOT,     \
 KC_F11,            KC_F4,             KC_F5,             KC_F6,             KC_SCRL,           SENTENCE_CASE_TOGGLE,              KC_LSFT,           KC_LCTL,           KC_LALT,           KC_LGUI,           \
-KC_F10,            KC_F1,             KC_F2,             KC_F3,             KC_PAUS,           U_NA,              TD(U_TD_U_FUN),    U_NA,  KC_ALGR,           AC_TOGG,              \
+KC_F10,            KC_F1,             KC_F2,             KC_F3,             KC_PAUS,           U_NA,              U_NA,    U_NA,  KC_ALGR,           AC_TOGG,              \
 U_NP,              U_NP,              KC_APP,            KC_SPC,            KC_TAB,            U_NA,              U_NA,              U_NA,              U_NP,              U_NP

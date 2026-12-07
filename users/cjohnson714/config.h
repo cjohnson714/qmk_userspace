@@ -7,6 +7,7 @@
 
 #include "custom_config.h"
 
+
 // default but used in macros
 #undef TAPPING_TERM
 #define TAPPING_TERM 240
@@ -40,3 +41,7 @@
   #define COMBO_TERM 200
   #define EXTRA_SHORT_COMBOS
 #endif
+
+// Space savers for the Pro Micro's 28 KB: features this keymap doesn't use.
+#undef LOCKING_SUPPORT_ENABLE      // no mechanically locking Caps Lock switches
+#undef LOCKING_RESYNC_ENABLE
