@@ -7,40 +7,35 @@
 #ifdef OLED_ENABLE
 #include "transactions.h"
 #include "i2c_master.h"
-#include "soft_font.c"
 #include "oled_art.h"
 
-// Two screens. Left: status (layer, held mods, toggles). Right: a little night sky.
-// Both draw a whole frame into the screen buffer, then only blocks that changed are sent.
+// Two 128x32 screens, one composition. Left: the layer, set large. Right: typing speed, set large.
+// Each screen is a hero word over a quiet row of four slots, one per home-row mod, in the order your
+// fingers hold them on that hand. A held mod rises into its slot; an idle slot is a single dot.
+// Every frame is drawn whole into the screen buffer; only blocks that changed go over I2C.
 
 enum layers { BASE, TAP, BUTTON, NAV, MOUSE, NUM, SYM, FUN, WOW };  // same order as MIRYOKU_LAYER_LIST
-static const char NAMES[][7] PROGMEM = {"Qwerty", "Game", "Button", "Nav", "Window", "Num", "Sym", "Fun", "WoW"};
+extern bool socd_cleaner_enabled;
 
-#define BRIGHT 128          // while typing
+#define BRIGHT 128
 #define DIM 0               // after 30 s idle: as low as the panel goes
 #define DIM_MS 30000
 #define OFF_MS 300000       // dark after 5 min idle
+#define FRAME_MS 40         // 25 fps: smooth enough for the type to glide
 
 // What the right half (USB) sends the left half.
-typedef struct { uint8_t layer, leds, mods, taps; bool ac, sc, cw; } status_t;
+typedef struct { uint8_t layer, leds, mods, taps; bool ac, sc, cw, socd; } status_t;
 static status_t st;
-static bool got;  // a real status has arrived (no popup for the first one)
+static bool got;
 static void status_recv(uint8_t in_len, const void *in, uint8_t out_len, void *out) { memcpy(&st, in, sizeof(st)), got = true; }
 void keymap_post_init(void) { transaction_register_rpc(USER_SYNC_TOGGLES, status_recv); }
 
-static uint8_t taps, energy;          // energy: 16 per heart, so a 120 wpm burst (10 keys/s) fills all 8
-static struct { uint8_t x, y, age; } sparks[4];
-static uint8_t shoot;                 // shooting star position, 0 = none
-static uint16_t rng = 0xACE1;
-static uint8_t rnd(void) { rng ^= rng << 7; rng ^= rng >> 9; rng ^= rng << 8; return rng; }
-
+// Typing speed, counted on the right half (it sees every key): presses in each of the last 32 seconds.
+static uint8_t taps, hist[32], sec;
 void keymap_on_press(uint16_t keycode, keyrecord_t *record) {  // called from process_record_user
+  (void)keycode, (void)record;
   taps++;
-  if (energy < 160) energy += 16;
-  static uint8_t next;
-  sparks[next] = (typeof(sparks[0])){34 + rnd() % 64, 2 + rnd() % 19, 0};
-  next = (next + 1) & 3;
-  if ((keycode & 0xFF) == KC_ENT && (!IS_QK_LAYER_TAP(keycode) || record->tap.count)) shoot = 34;
+  if (hist[sec & 31] < 255) hist[sec & 31]++;
 }
 
 void housekeeping_task_user(void) {
@@ -48,7 +43,7 @@ void housekeeping_task_user(void) {
   static status_t sent;
   static uint32_t last = 0;
   status_t now = {get_highest_layer(layer_state | default_layer_state), host_keyboard_led_state().raw,
-                  get_mods() | get_oneshot_mods(), taps, autocorrect_is_enabled(), is_sentence_case_on(), is_caps_word_on()};
+                  get_mods() | get_oneshot_mods(), taps, autocorrect_is_enabled(), is_sentence_case_on(), is_caps_word_on(), socd_cleaner_enabled};
   st = now, got = true;
   // send on change, and every half second in case the left half was replugged
   if (memcmp(&now, &sent, sizeof(now)) || timer_elapsed32(last) > 500) {
@@ -64,120 +59,97 @@ oled_rotation_t oled_init_user(oled_rotation_t rotation) {
 static uint8_t *buf;
 static int8_t dx;  // shifts everything a pixel now and then, so nothing burns in
 
-static void col(uint8_t x, int8_t y, uint8_t b, bool clr) {  // 8 pixels down from (x, y); off-screen x wraps and is skipped
+static void col(uint8_t x, int8_t y, uint8_t b) {  // 8 pixels down from (x, y), clipped to the screen
   x += dx;
   if (x > 127 || y < -7 || y > 31) return;
   int8_t p = y >> 3;
-  for (uint16_t v = (uint16_t)b << (y & 7); v; v >>= 8, p++) {
-    if ((uint8_t)p > 3 || !(uint8_t)v) continue;
-    uint8_t *q = buf + p * 128 + x;
-    *q = clr ? *q & ~(uint8_t)v : *q | (uint8_t)v;
+  for (uint16_t v = (uint16_t)b << (y & 7); v; v >>= 8, p++)
+    if ((uint8_t)p < 4) buf[p * 128 + x] |= (uint8_t)v;
+}
+
+static uint8_t glyph(uint8_t g, uint8_t x, int8_t y) {  // a hero glyph with its pen at x; returns the advance
+  const uint8_t *s = HERO_BITS + 3 * pgm_read_word(&HERO[g].at);
+  x += (int8_t)pgm_read_byte(&HERO[g].lsb);
+  for (uint8_t w = pgm_read_byte(&HERO[g].w); w--; x++)
+    for (uint8_t p = 0; p < 3; p++) col(x, y + 8 * p, pgm_read_byte(s++));
+  return pgm_read_byte(&HERO[g].adv);
+}
+
+static void word(uint8_t l, int8_t y) {  // a layer name, spaced and kerned as the typeface intends
+  for (uint8_t i = pgm_read_byte(&WORD_AT[l]); i < pgm_read_byte(&WORD_AT[l + 1]); i++)
+    glyph(pgm_read_byte(&WORD_PAIRS[2 * i]), 1 + pgm_read_byte(&WORD_PAIRS[2 * i + 1]), y);
+}
+
+static uint8_t number(uint8_t n) {  // right-aligned to the screen edge, mirroring the layer name; returns its left x
+  uint8_t d[3], k = 0, w = 0;
+  do d[k] = n % 10, w += pgm_read_byte(&HERO[d[k]].adv), k++; while (n /= 10);  // digits are glyphs 0-9
+  uint8_t x0 = 127 - w;
+  for (uint8_t x = x0; k--;) x += glyph(d[k], x, 0);
+  return x0;
+}
+
+static uint8_t micro(const char *s, uint8_t x, int8_t y) {  // 3x5 caps; returns the x after the text
+  for (; *s; s++, x += 4) {
+    const uint8_t *g = MICRO + 3 * (strchr_P(MICRO_CHARS, *s) - MICRO_CHARS);
+    for (uint8_t i = 0; i < 3; i++) col(x + i, y, pgm_read_byte(g + i));
+  }
+  return x;
+}
+#define MICRO_W(n) (4 * (n) - 1)
+
+// A label at the right edge when on; a single dot when off.
+static void flag(const char *s, int8_t y, bool on) {
+  if (on) micro(s, 128 - MICRO_W(strlen(s)), y); else col(126, y + 2, 1);
+}
+
+// The four mod slots along the bottom edge. order: the mod bits in finger order, packed 2 bits each.
+static uint8_t rise[4];  // frames each slot has been held, for the label's rise
+static void mods(uint8_t m, uint8_t order) {
+  static const char LAB[][4] PROGMEM = {"CTL", "SFT", "ALT", "GUI"};  // bit 0..3 of the mod byte
+  m |= m >> 4;  // a mod counts whichever hand holds it
+  for (uint8_t i = 0; i < 4; i++, order >>= 2) {
+    uint8_t b = order & 3, cx = 16 + 32 * i;
+    if (m >> b & 1) {
+      char s[4];
+      strcpy_P(s, LAB[b]);
+      if (rise[i] < 3) rise[i]++;
+      micro(s, cx - 5, 30 - rise[i]);  // rises up out of the bottom edge
+    } else rise[i] = 0, col(cx, 29, 1);
   }
 }
-static void px(uint8_t x, int8_t y) { col(x, y, 1, false); }
-static void blit(uint8_t x, int8_t y, const uint8_t *s, uint8_t w, uint8_t pages, bool clr) {
-  for (uint8_t p = 0; p < pages; p++, y += 8)
-    for (uint8_t i = 0; i < w; i++) col(x + i, y, pgm_read_byte(s++), clr);
-}
-static void wipe(uint8_t x, int8_t y, uint8_t w) {  // clears a w x 16 box
-  for (uint8_t i = 0; i < w; i++) col(x + i, y, 0xFF, true), col(x + i, y + 8, 0xFF, true);
-}
-static void spark(uint8_t x, int8_t y, uint8_t lvl) { blit(x - 3, y - 3, SPARKS + 7 * lvl, 7, 1, false); }
-static void gem(uint8_t x, int8_t y, uint8_t i) { blit(x, y, GEMS + 9 * i, 9, 1, false); }
-static void dots(const uint8_t (*p)[2], uint8_t n) {
-  for (; n--; p++) px(1 + pgm_read_byte(&(*p)[0]), 1 + pgm_read_byte(&(*p)[1]));
-}
-static void text(uint8_t x, int8_t y, const char *s, bool clr) {
-  for (; *s; s++, x += 6)
-    if (*s != ' ') blit(x, y, font + (*s - 'A') * 6, 6, 1, clr);
-}
+#define ORDER(a, b, c, d) ((a) | (b) << 2 | (c) << 4 | (d) << 6)
+enum { CTL, SFT, ALT, GUI };
 
-// Big letters, smoothed with Scale2x / Scale3x so they look round instead of blocky.
-static void big(uint8_t x, int8_t y, const char *s, uint8_t k) {
-  for (; *s; s++, x += 6 * k) {
-    if (*s == ' ') continue;
-    uint8_t c[8] = {0};  // glyph columns with a blank one each side
-    memcpy_P(c + 1, font + (*s - 'A') * 6, 6);
-    for (uint8_t i = 1; i < 7; i++) {
-      uint16_t l = c[i - 1] << 1, m = c[i] << 1, r = c[i + 1] << 1;  // bits 0..2: the rows above, at and below
-      for (uint8_t j = 0; j < 7; j++, l >>= 1, m >>= 1, r >>= 1) {
-        bool D = l >> 1 & 1, B = m & 1, E = m >> 1 & 1, H = m >> 2 & 1, F = r >> 1 & 1;
-        bool e[9] = {E, E, E, E, E, E, E, E, E};  // 3x3 result; 2x uses the corners
-        if (B != H && D != F) {
-          e[0] = D == B ? D : E, e[2] = B == F ? F : E, e[6] = D == H ? D : E, e[8] = H == F ? F : E;
-        }
-        for (uint8_t v = 0; v < k; v++)
-          for (uint8_t u = 0; u < k; u++)
-            if (e[k == 3 ? v * 3 + u : v * 6 + u * 2]) px(x + (i - 1) * k + u, y + j * k + v);
-      }
-    }
-  }
-}
+static const int8_t ROLL[] = {22, 12, 6, 3, 1, 0};  // ease-out: the new name glides up into place
 
-static void pill(uint8_t x, const char *s, bool on, uint8_t w) {  // a rounded label, filled when on
-  for (uint8_t i = 1; i < w - 1; i++) col(x + i, 22, on ? 0xFF : 0x01, false), col(x + i, 30, on ? 0x03 : 0x02, false);
-  col(x, 23, 0xFF, false), col(x + w - 1, 23, 0xFF, false);
-  text(x + (w - 6 * strlen(s) + 1) / 2, 24, s, on);
-}
-
-static const uint8_t TWINKLE[] = {3, 2, 1, 2}, STAR_A[] = {0, 1, 2, 1, 0, 0}, STAR_B[] = {0, 1, 0, 0};
-
-// ---- screens ----------------------------------------------------------------
-static uint8_t tick, popup, popup_which;
-
-static void draw_left(void) {
-  uint8_t L = st.layer < 9 ? st.layer : 0;
-  char name[7];
-  if (popup) {
-    const char *w = popup_which ? (st.sc ? "SC ON" : "SC OFF") : (st.ac ? "AC ON" : "AC OFF");
-    uint8_t wd = 3 * (6 * strlen(w) - 1), x0 = (128 - wd) / 2, x1 = x0 + wd;
-    big(x0, 0, w, 3);
-    const char *cap = popup_which ? "sentence case" : "autocorrect";
-    text((129 - 6 * strlen(cap)) / 2, 24, cap, false);
-    uint8_t t = 15 - popup;
-    for (uint8_t i = 0; i < 4; i++)
-      spark(i < 2 ? x0 - 7 - 5 * i : x1 + 6 + 5 * (i - 2), 4 + 10 * (i & 1) + (i >> 1), t < 3 ? t + 1 : t < 5 ? 3 : TWINKLE[(i + t) & 3]);
-    gem(12, 24, 0), gem(109, 24, 0);
-    return;
-  }
-  blit(1, 0, ICONS + 32 * L, 16, 2, false);
-  strcpy_P(name, NAMES[L]);
-  big(22, 1, name, 2);
-  spark(123, 4, TWINKLE[(tick >> 1) & 3]);
-  for (uint8_t x = 0; x < 128; x++) {  // the drifting dotted ribbon
-    uint8_t t = (x + tick) % 20;
-    if (((x + tick) & 1) == 0) px(x, 18 + (t >= 2 && t <= 8) - (t >= 12 && t <= 18));
-  }
-  uint8_t m = st.mods | st.mods >> 4;  // fold right-hand mods onto left: bits are Ctrl, Shift, Alt, Win
-  gem(1, 24, !(m & 2)), gem(11, 24, 2 + !(m & 1)), gem(21, 24, 4 + !(m & 4)), gem(31, 24, 6 + !(m & 8));
+static void draw_left(uint8_t L, uint8_t prev, uint8_t roll) {
+  int8_t y = ROLL[roll];
+  word(L, y);
+  if (y) word(prev, y - 23);
+  for (uint8_t x = 0; x < 128; x++) buf[256 + x] &= 0x3F;  // the name lives in rows 0-21 only
+  memset(buf + 384, 0, 128);
   if (L == TAP || L == WOW) {
-    pill(62, "SOCD", L == WOW, 31), pill(96, L == WOW ? "ESDF" : "WASD", true, 31);
+    flag(L == WOW ? "ESDF" : "WASD", 1, true);
+    flag("SOCD", 8, st.socd);
   } else {
     bool caps = st.leds & 2;
-    pill(56, "AC", st.ac, 21), pill(80, "SC", st.sc, 21), pill(104, caps ? "CL" : "CW", st.cw || caps, 23);
+    flag("AC", 1, st.ac), flag("SC", 8, st.sc), flag(caps ? "CL" : "CW", 15, st.cw || caps);
   }
+  mods(st.mods, ORDER(GUI, ALT, CTL, SFT));  // left hand, pinky to index
 }
 
-static void draw_right(bool awake) {
-  blit(1, 1, MOON, 30, 4, false);
-  if (awake) dots(EYES_OPEN, 5);
-  else dots(EYES_SHUT, 4), text(26, 2, "z", false), text(32, -2, "z", false);
-  dots(CHEEKS, 7);
-  for (uint8_t i = 0; i < 12; i++) {
-    uint8_t t = tick >> 1, lvl = i % 3 ? STAR_A[(t + i * 7) % 6] : STAR_B[(t + i) & 3];
-    spark(pgm_read_byte(&STARS[i][0]), pgm_read_byte(&STARS[i][1]), lvl);
+static uint16_t shown;  // the speed on screen, x16, easing toward the real one so digits don't jump
+static void draw_right(void) {
+  uint8_t sum = 0;
+  for (uint8_t i = 0; i < 5; i++) sum += hist[(sec - i) & 31];
+  uint16_t want = (uint16_t)sum * 12 / 5 * 16;  // presses in 5 s -> words a minute (5 presses a word)
+  shown += ((int16_t)(want - shown)) / 6;
+  micro("WPM", number((shown + 8) >> 4) - 15, 12);  // set beside the figure, on its baseline
+  for (uint8_t i = 0; i < 30; i++) {  // the last 30 seconds, newest nearest the number
+    uint8_t k = hist[(sec - 29 + i) & 31], h = k > 10 ? 16 : k * 3 / 2 + (k > 0);
+    for (uint8_t r = 0; r < (h ? h : 1); r++) col(2 * i + 1, 16 - r, 1);
   }
-  wipe(100, 0, 21);
-  blit(101, 1, SATURN, 19, 2, false);
-  for (uint8_t i = 0; i < 4; i++)
-    if (sparks[i].age < 4) blit(sparks[i].x - 3, sparks[i].y - 3, SPARKS + 21, 7, 1, true), spark(sparks[i].x, sparks[i].y, 3 - sparks[i].age);
-  if (shoot) {
-    int8_t hy = 2 + (shoot - 34) / 8;
-    for (uint8_t k = 0; k < 14; k++) if (k < 6 || !(k & 1)) px(shoot - k, hy - k / 3);
-    spark(shoot, hy, 2);
-  }
-  wipe(36, 23, 92);
-  for (uint8_t i = 0; i < 8; i++) gem(38 + i * 11, 25, i < energy / 16 ? 0 : 1);
+  mods(st.mods, ORDER(SFT, CTL, ALT, GUI));  // right hand, index to pinky
 }
 
 bool oled_task_user(void) {
@@ -201,27 +173,20 @@ bool oled_task_user(void) {
     }
   }
 
-  static uint16_t tick_at;
-  static status_t drawn;
-  static bool first = true, ready;
-  bool ticked = timer_elapsed(tick_at) >= 100;
-  if (ticked) {
-    tick_at = timer_read(), tick++;
-    energy -= (energy + 7) / 8;
-    for (uint8_t i = 0; i < 4; i++) if (sparks[i].age < 4) sparks[i].age++;
-    if (shoot && (shoot += 8) > 132) shoot = 0;
-    if (popup) popup--;
-  }
-  if (got && !ready) drawn = st, ready = true;
-  if (ready && st.ac != drawn.ac) popup = 15, popup_which = 0;
-  if (ready && st.sc != drawn.sc) popup = 15, popup_which = 1;
-  if (!ticked && !first && !memcmp(&st, &drawn, sizeof(st))) return false;
-  drawn = st, first = false;
+  static uint16_t frame_at, sec_at;
+  if (timer_elapsed(frame_at) < FRAME_MS) return false;
+  frame_at = timer_read();
+  if (timer_elapsed(sec_at) >= 1000) sec_at += 1000, hist[++sec & 31] = 0;
+
+  static uint8_t L, prev, roll = sizeof ROLL - 1;
+  uint8_t now = st.layer < 9 ? st.layer : 0;
+  if (now != L) prev = L, L = now, roll = 0;
+  else if (roll < sizeof ROLL - 1) roll++;
   dx = (int8_t[]){0, 1, 0, -1}[(timer_read32() / 180000) & 3];
 
   buf = (uint8_t *)oled_read_raw(0).current_element;
   memset(buf, 0, OLED_MATRIX_SIZE);
-  if (is_keyboard_left()) draw_left(); else draw_right(idle < DIM_MS);
+  if (is_keyboard_left()) draw_left(L, prev, roll); else draw_right();
   // Send only the blocks that changed: compare a hash per block, and poke changed ones dirty.
   static uint16_t sums[OLED_BLOCK_COUNT];
   for (uint8_t b = 0; b < OLED_BLOCK_COUNT; b++) {

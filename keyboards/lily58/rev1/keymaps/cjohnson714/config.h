@@ -12,13 +12,17 @@
 // The left screen shows status; the right half sends it in one small message (keymap.c).
 #define SPLIT_TRANSACTION_IDS_USER USER_SYNC_TOGGLES
 
-// Screens: brightness and sleep are handled in keymap.c. Font: letters only.
+// Screens: brightness and sleep are handled in keymap.c, which draws its own type (oled_art.h).
 #define OLED_BRIGHTNESS 0
 #define OLED_TIMEOUT 0
 #undef OLED_FONT_H
 #define OLED_FONT_H "soft_font.c"
-#define OLED_FONT_START 65  // letters only, see soft_font.c
-#define OLED_FONT_END 122
+#define OLED_FONT_START 0   // the driver gets a one-glyph stub font, see soft_font.c
+#define OLED_FONT_END 0
+
+// Debounce time in ms (QMK's default is 5); see rules.mk. Still getting doubles? Try 15.
+// If releases ever feel late (fast double-taps of one key merge), try 8.
+#define DEBOUNCE 10
 
 #define XXX KC_NO
 
