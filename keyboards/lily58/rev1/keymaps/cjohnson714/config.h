@@ -15,6 +15,8 @@
 // Screens: brightness and sleep are handled in keymap.c, which draws its own type (oled_art.h).
 #define OLED_BRIGHTNESS 0
 #define OLED_TIMEOUT 0
+#define OLED_UPDATE_INTERVAL 0  // keymap.c paces its own frames (FRAME_MS); QMK's split default, 50 ms,
+                                // held the screens to 20 fps and stretched every animation by 5/3
 #undef OLED_FONT_H
 #define OLED_FONT_H "soft_font.c"
 #define OLED_FONT_START 0   // the driver gets a one-glyph stub font, see soft_font.c
@@ -39,3 +41,4 @@ XXX, K10, K11, K12, K13, K14,                K15, K16, K17, K18, K19, XXX,\
 XXX, K20, K21, K22, K23, K24, XXX,      XXX, K25, K26, K27, K28, K29, XXX,\
                XXX, K32, K33, K34,      K35, K36, K37, XXX\
 )
+#define LAYER_STATE_8BIT  // 8 layer numbers exactly (Base..Fun); a ninth needs this removed

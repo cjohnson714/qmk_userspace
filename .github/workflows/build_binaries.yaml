@@ -17,7 +17,9 @@ concurrency:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    # Pinned: the firmware fills the chip to the byte, measured with this image's gcc-avr (7.3). A newer
+    # Ubuntu could bring a compiler that makes it a few bytes too big.
+    runs-on: ubuntu-24.04
     env:
       KEYBOARD: lily58/rev1
       KEYMAP: cjohnson714
