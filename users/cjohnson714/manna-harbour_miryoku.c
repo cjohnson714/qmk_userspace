@@ -6,27 +6,27 @@
 #include QMK_KEYBOARD_H
 
 #include "manna-harbour_miryoku.h"
+#include "keymap_introspection.h"
 
-// Additional Features double tap guard
-
-// keymap
-
+// One table per layer, in layer order, except WoW: its lookups read Game's table, and the layers above it
+// sit one table lower. The 36-key layers sit on the middle of the board (LAYOUT_miryoku, the keymap's config.h).
 const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
-#define MIRYOKU_X(LAYER, STRING) [U_##LAYER] = U_MACRO_VA_ARGS(MIRYOKU_LAYERMAPPING_##LAYER, MIRYOKU_LAYER_##LAYER),
-    MIRYOKU_LAYER_LIST
-#undef MIRYOKU_X
+    U_MACRO_VA_ARGS(LAYOUT_miryoku, MIRYOKU_LAYER_BASE),
+    U_MACRO_VA_ARGS(LAYOUT, MIRYOKU_LAYER_TAP),
+    U_MACRO_VA_ARGS(LAYOUT_miryoku, MIRYOKU_LAYER_NAV),
+    U_MACRO_VA_ARGS(LAYOUT_miryoku, MIRYOKU_LAYER_MOUSE),
+    U_MACRO_VA_ARGS(LAYOUT_miryoku, MIRYOKU_LAYER_NUM),
+    U_MACRO_VA_ARGS(LAYOUT_miryoku, MIRYOKU_LAYER_SYM),
+    U_MACRO_VA_ARGS(LAYOUT_miryoku, MIRYOKU_LAYER_FUN),
 };
+uint16_t keymap_key_to_keycode(uint8_t layer, keypos_t key) {
+    return keycode_at_keymap_location(layer - (layer >= U_WOW), key.row, key.col);
+}
 
-// shift functions
-
-// Shift + Caps Word = Caps Lock. Done by hand instead of a key override:
-// Key Overrides cost several hundred bytes for this one rule.
 static bool alt_tab_held = false;
 static uint16_t alt_tab_timer;
 
-#ifdef OLED_ENABLE
-void keymap_on_press(uint16_t keycode, keyrecord_t *record);  // in keymap.c: sparkles, typing speed
-#endif
+void keymap_on_press(void);  // in keymap.c: counts presses for the typing speed
 // Your email, for the Window layer. It lives in secrets.h, which git ignores (see secrets.example.h).
 #if __has_include("secrets.h")
 #    include "secrets.h"
@@ -39,20 +39,70 @@ void keymap_on_press(uint16_t keycode, keyrecord_t *record);  // in keymap.c: sp
 // which cost about 1 KB more for the same thing.
 #define DOUBLE_TAP_MS 300
 
+// SOCD: the later of two opposing keys wins. Game cleans WASD, WoW cleans ESDF; U_SOCD (on Fun)
+// turns it off and on for both. Typing layers never clean.
+socd_cleaner_t socd_opposing_pairs[] = {
+    {{KC_W, KC_S}, SOCD_CLEANER_LAST},
+    {{KC_A, KC_D}, SOCD_CLEANER_LAST},
+};
+
+bool socd_pref = true;  // shown on the screens
+static bool in_game = false, ac_was, sc_was;
+
+// Entering a game turns autocorrect and Sentence Case off: there letters are abilities, and a correction
+// would send Backspace and letters you didn't press. Both can still be toggled on for chat; leaving
+// restores what you had.
+layer_state_t default_layer_state_set_user(layer_state_t state) {
+    const bool wow = IS_LAYER_ON_STATE(state, U_WOW), game = wow || IS_LAYER_ON_STATE(state, U_TAP);
+    static const uint8_t PAIRS[2][4] = {{KC_W, KC_S, KC_A, KC_D}, {KC_E, KC_D, KC_S, KC_F}};
+    // The cleaner only tracks held keys while it is on, so forget them on every change: a movement key let
+    // go in between would otherwise get pressed again when its opposite is let go (a phantom strafe).
+    for (uint8_t i = 0; i < 4; i++) socd_opposing_pairs[i >> 1].keys[i & 1] = PAIRS[wow][i], socd_opposing_pairs[i >> 1].held[i & 1] = false;
+    if (game && !in_game) {
+        ac_was = autocorrect_is_enabled(), sc_was = is_sentence_case_on();
+        keymap_config.autocorrect_enable = false, sentence_case_off();  // RAM only: your saved setting stays
+    } else if (!game && in_game) {
+        keymap_config.autocorrect_enable = ac_was;
+        if (sc_was) sentence_case_on(); else sentence_case_off();
+    }
+    in_game = game;
+    socd_cleaner_enabled = game && socd_pref;
+    return state;
+}
+
+uint8_t locked_layer;  // the held layer a double tap of the inner index keeps on, 0 = none (on the screens)
+layer_state_t layer_state_set_user(layer_state_t state) { return locked_layer ? state | (layer_state_t)1 << locked_layer : state; }
+
 bool process_record_user(uint16_t keycode, keyrecord_t *record) {
-#ifdef OLED_ENABLE
-    if (record->event.pressed) keymap_on_press(keycode, record);
-#endif
+    if (record->event.pressed) keymap_on_press();
     static uint16_t dt_key, dt_at;
-    if (keycode >= U_DT_BOOT && keycode <= U_DT_WOW) {
+    if (keycode == U_GAME_FN) {  // game thumb: hold for Fun, double-tap for Qwerty
+        if (!record->event.pressed) { layer_off(U_FUN); return false; }
+        layer_on(U_FUN);
+        keycode = U_DT_BASE;
+    }
+    if (keycode >= U_DT_BASE && keycode <= U_DT_LOCK) {
         if (!record->event.pressed) return false;
         if (keycode != dt_key || timer_elapsed(dt_at) > DOUBLE_TAP_MS) { dt_key = keycode, dt_at = timer_read(); return false; }
         dt_key = 0;
-        if (keycode == U_DT_BOOT) reset_keyboard();
+        if (keycode == U_DT_LOCK) {  // keep the held layer on after its thumb lets go; again to let it go
+            const uint8_t l = locked_layer;
+            locked_layer = l ? 0 : get_highest_layer(layer_state);
+            if (l) layer_off(l);
+            return false;
+        }
         default_layer_set((layer_state_t)1 << (keycode == U_DT_BASE ? U_BASE : keycode == U_DT_TAP ? U_TAP : U_WOW));
         return false;
     }
     if (record->event.pressed) dt_key = 0;  // anything in between breaks a double tap
+    if (keycode == U_SOCD) {
+        if (record->event.pressed) socd_pref = !socd_pref, default_layer_state_set_user(default_layer_state);
+        return false;
+    }
+    if (keycode == AC_TOGG && in_game) {  // in a game, for chat only: QMK's own toggle would also save it as your setting
+        if (record->event.pressed) keymap_config.autocorrect_enable ^= 1;
+        return false;
+    }
     if (keycode == U_EMAIL) {
         if (record->event.pressed) SEND_STRING(SECRET_EMAIL);
         return false;
@@ -63,6 +113,7 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
         tap_code16(keycode == U_ALT_TAB ? KC_TAB : S(KC_TAB));
         return false;
     }
+    // Shift + Caps Word = Caps Lock, by hand: a key override costs several hundred bytes for this one rule.
     if (keycode == CW_TOGG && record->event.pressed && (get_mods() & MOD_MASK_SHIFT)) {
         const uint8_t mods = get_mods();
         del_mods(MOD_MASK_SHIFT);
@@ -73,64 +124,7 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
     return true;
 }
 
-// thumb combos
-
-#if defined(MIRYOKU_KLUDGE_THUMBCOMBOS)
-const uint16_t PROGMEM thumbcombos_base_right[] = {LT(U_SYM, KC_ENT), LT(U_NUM, KC_BSPC), COMBO_END};
-const uint16_t PROGMEM thumbcombos_base_left[]  = {LT(U_NAV, KC_SPC), LT(U_MOUSE, KC_TAB), COMBO_END};
-const uint16_t PROGMEM thumbcombos_nav[]        = {KC_ENT, KC_BSPC, COMBO_END};
-const uint16_t PROGMEM thumbcombos_mouse[]      = {KC_BTN2, KC_BTN1, COMBO_END};
-const uint16_t PROGMEM thumbcombos_media[]      = {KC_MSTP, KC_MPLY, COMBO_END};
-const uint16_t PROGMEM thumbcombos_num[]        = {KC_0, KC_MINS, COMBO_END};
-#    if defined(MIRYOKU_LAYERS_FLIP)
-const uint16_t PROGMEM thumbcombos_sym[] = {KC_UNDS, KC_LPRN, COMBO_END};
-#    else
-const uint16_t PROGMEM thumbcombos_sym[] = {KC_RPRN, KC_UNDS, COMBO_END};
-#    endif
-const uint16_t PROGMEM thumbcombos_fun[]       = {KC_SPC, KC_TAB, COMBO_END};
-combo_t                key_combos[COMBO_COUNT] = {COMBO(thumbcombos_base_right, LT(U_FUN, KC_DEL)),
-                                                  COMBO(thumbcombos_base_left, KC_ESC),
-                                                  COMBO(thumbcombos_nav, KC_DEL),
-                                                  COMBO(thumbcombos_mouse, KC_BTN3),
-                                                  COMBO(thumbcombos_media, KC_MUTE),
-                                                  COMBO(thumbcombos_num, KC_DOT),
-#    if defined(MIRYOKU_LAYERS_FLIP)
-                                   COMBO(thumbcombos_sym, KC_RPRN),
-#    else
-                                   COMBO(thumbcombos_sym, KC_LPRN),
-#    endif
-                                                  COMBO(thumbcombos_fun, KC_APP)};
-#endif
-
-// Getreuer's SOCD Cleaner module, on the WoW layer only: when two opposing
-// ESDF keys are held, the last one pressed wins instead of both cancelling.
-// Game stays plain: E and F are action keys in WASD games, and Counter-Strike
-// kicks players who use SOCD filtering.
-socd_cleaner_t socd_opposing_pairs[] = {
-    {{KC_E, KC_D}, SOCD_CLEANER_LAST},
-    {{KC_S, KC_F}, SOCD_CLEANER_LAST},
-};
-
-// Getreuer's Sentence Case capitalizes the first letter of each sentence.
-// It pauses on the game layers, where letters are abilities, and comes back
-// as you left it when you return to typing.
-static bool in_game              = false;
-static bool sentence_case_was_on = true;
-
-layer_state_t default_layer_state_set_user(layer_state_t state) {
-    const bool game = IS_LAYER_ON_STATE(state, U_TAP) || IS_LAYER_ON_STATE(state, U_WOW);
-    socd_cleaner_enabled = IS_LAYER_ON_STATE(state, U_WOW);
-    if (game && !in_game) {
-        sentence_case_was_on = is_sentence_case_on();
-        sentence_case_off();
-    } else if (!game && in_game && sentence_case_was_on) {
-        sentence_case_on();
-    }
-    in_game = game;
-    return state;
-}
-
-// Release Alt a second after the last Alt-Tab tap.
+// Alt-Tab lets go of Alt a second after the last tap.
 void matrix_scan_user(void) {
     if (alt_tab_held && timer_elapsed(alt_tab_timer) > 1000) {
         unregister_code(KC_LALT);
@@ -138,62 +132,35 @@ void matrix_scan_user(void) {
     }
 }
 
-// No autocorrect on the game layers: there, letters are abilities and movement,
-// and a match (the default list has "refered", all WoW keys) would send
-// Backspace plus extra letters, firing abilities you didn't press.
-bool process_autocorrect_user(uint16_t *keycode, keyrecord_t *record, uint8_t *typo_buffer_size, uint8_t *mods) {
-    if (IS_LAYER_ON_STATE(default_layer_state, U_TAP) || IS_LAYER_ON_STATE(default_layer_state, U_WOW)) {
-        return false;
-    }
-    return process_autocorrect_default_handler(keycode, record, typo_buffer_size, mods);
-}
-
-#ifdef OLED_ENABLE
 void keymap_post_init(void);  // in keymap.c
-#endif
 void keyboard_post_init_user(void) {
-#ifdef OLED_ENABLE
     keymap_post_init();
-#endif
-    socd_cleaner_enabled = IS_LAYER_ON_STATE(default_layer_state, U_WOW);
+    default_layer_state_set_user(default_layer_state);  // pairs and flags match the saved layer
 }
 
-// Game layers: the 2nd thumb taps Esc (where Esc is on Base) and holds Shift.
-// Shift wins the moment any other key goes down, even one on the same hand.
-#define GAME_SHIFT_ESC LSFT_T(KC_ESC)
-bool get_hold_on_other_key_press(uint16_t keycode, keyrecord_t *record) {
-    return keycode == GAME_SHIFT_ESC;
-}
-bool get_chordal_hold(uint16_t tap_hold_keycode, keyrecord_t *tap_hold_record,
-                      uint16_t other_keycode, keyrecord_t *other_record) {
-    return tap_hold_keycode == GAME_SHIFT_ESC ||
-           get_chordal_hold_default(tap_hold_record, other_record);
-}
-
-#ifdef FLOW_TAP_TERM
-uint16_t get_flow_tap_term(uint16_t keycode, keyrecord_t *record, uint16_t prev_keycode) {
-    if (is_flow_tap_key(keycode) && is_flow_tap_key(prev_keycode) &&
-        (get_mods() & (MOD_MASK_CG | MOD_BIT_LALT)) == 0) {
-        switch (keycode) {
-            case LGUI_T(KC_A):
-            case LALT_T(KC_S):
-            case LT(U_BUTTON, KC_Z):
-            case ALGR_T(KC_X):
-            case LGUI_T(KC_QUOT):
-            case LALT_T(KC_L):
-            case LT(U_BUTTON, KC_SLSH):
-            case ALGR_T(KC_DOT):
-                return FLOW_TAP_TERM;
-
-            case LCTL_T(KC_D):
-            case LCTL_T(KC_K):
-                return FLOW_TAP_TERM - 25;
-        }
+// Flow Tap: a home-row mod pressed right after a typing key is its letter. Shift is left out, so
+// capitals stay quick. The typing keys are QMK's plus ', the right pinky's home key: QMK's list
+// leaves it out, so Win there never got Flow Tap, and "it's" didn't count as typing.
+bool is_flow_tap_key(uint16_t keycode) {
+    if (get_mods() & (MOD_MASK_CG | MOD_BIT_LALT)) return false;  // a hotkey
+    switch (get_tap_keycode(keycode)) {
+        case KC_A ... KC_Z: case KC_SPC: case KC_DOT: case KC_COMM: case KC_SCLN: case KC_SLSH: case KC_QUOT:
+            return true;
     }
+    return false;
+}
 
+uint16_t get_flow_tap_term(uint16_t keycode, keyrecord_t *record, uint16_t prev_keycode) {
+    if (!is_flow_tap_key(prev_keycode)) return 0;
+    switch (keycode) {
+        case LGUI_T(KC_A): case LALT_T(KC_S): case ALGR_T(KC_X):
+        case LGUI_T(KC_QUOT): case LALT_T(KC_L): case ALGR_T(KC_DOT):
+            return FLOW_TAP_TERM;
+        case LCTL_T(KC_D): case LCTL_T(KC_K):
+            return FLOW_TAP_TERM - 25;
+    }
     return 0;
 }
-#endif
 
 uint16_t get_tapping_term(uint16_t keycode, keyrecord_t *record) {
     switch (keycode) {

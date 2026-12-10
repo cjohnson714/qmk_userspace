@@ -6,11 +6,10 @@ from PIL import Image, ImageDraw, ImageFilter
 
 HERE = os.path.dirname(os.path.abspath(__file__)); KEYMAP = os.path.dirname(HERE); SIM = os.path.join(HERE, 'sim')
 W, H = 128, 32
-SHIFT, CTRL, ALT, GUI = 2, 1, 4, 8
 
 def build(tmp):
     exe = os.path.join(tmp, 'sim')
-    subprocess.run(['gcc', '-O1', '-g', '-fsanitize=address,undefined', '-fno-sanitize-recover=undefined', '-w', '-DOLED_ENABLE',
+    subprocess.run(['gcc', '-O1', '-g', '-fsanitize=address,undefined', '-fno-sanitize-recover=undefined', '-w',
                     '-DQMK_KEYBOARD_H="sim_qmk.h"', '-I' + SIM, '-I' + KEYMAP, os.path.join(SIM, 'sim.c'), '-o', exe], check=True)
     return exe
 
@@ -44,22 +43,26 @@ def stack(imgs, labels):
     for i, lab in zip(imgs, labels): d.text((20, y), lab, font=fnt, fill=(160, 160, 175)); out.paste(i, (0, y + 24)); y += i.height + 34
     return out
 
-def state(layer, mods=0, ac=1, sc=1, cw=0, caps=0, socd=0, typing='type 40 110\n'):
-    s = f'layer {layer}\nmods {mods}\ncaps {caps}\nac {ac}\nsc {sc}\ncw {cw}\nsocd {socd}\n'
+def state(layer, ac=1, sc=1, cw=0, caps=0, socd=1, lock=0, typing='type 40 110\n'):
+    held = layer > 2  # Qwerty, Game and WoW are base layers; the rest are held
+    s = f'default {0 if held else layer}\nhold {layer if held else 0}\ncaps {caps}\nac {ac}\nsc {sc}\ncw {cw}\nsocd {socd}\nlock {lock}\n'
     return f'side left\n{s}run 1500\nsnap L\nside right\n{s}{typing}run 300\nsnap R\n'
 
 if __name__ == '__main__':
     outdir = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, 'mockups'); os.makedirs(outdir, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
         exe = build(tmp)
-        cases = [('Qwerty, typing: name left, held speed right', state(0, typing='type 40 110\n')),
-                 ('Qwerty, Ctrl + Shift held, Caps Word on', state(0, CTRL | SHIFT, cw=1)),
-                 ('Hold Nav: the right hand\'s keys appear on the right', state(3, CTRL, typing='')),
-                 ('Hold Symbol: the left hand\'s keys appear on the left, name moves right', state(6, typing='')),
-                 ('Hold Number', state(5, typing='')),
-                 ('Hold Function', state(7, typing='')),
-                 ('Hold Window', state(4, typing='')),
-                 ('WoW: ESDF with SOCD on, Shift held', state(8, SHIFT, socd=1, typing='type 20 250\n'))]
+        cases = [('Qwerty, typing as usual: nothing unusual, so only the name and your speed', state(0)),
+                 ('Caps Word on', state(0, cw=1)),
+                 ('SOCD switched off', state(0, socd=0)),
+                 ('Two at once', state(0, caps=1, socd=0)),
+                 ('Hold Nav (after a moment)', state(3, typing='')),
+                 ('Nav locked: the name ends in a full stop', state(3, lock=3, typing='')),
+                 ('Number locked', state(5, lock=5, typing='')),
+                 ('Function, Autocorrect just switched off', state(7, ac=0, typing='')),
+                 ('Game: AC and SC pause there as usual, so nothing is said', state(1, ac=0, sc=0, typing='type 60 120\n')),
+                 ('Game, Autocorrect switched on for chat', state(1, ac=1, sc=0, typing='type 60 120\n')),
+                 ('WoW', state(2, ac=0, sc=0, typing='type 20 250\n'))]
         imgs = []
         for lab, sc in cases:
             fr = {n: f for n, f, *_ in run(sc, tmp, exe)}; imgs.append(pair(fr['L'], fr['R']))
@@ -67,8 +70,8 @@ if __name__ == '__main__':
         def gif(frames, path):
             ims = [panel(f, 4).convert('P', palette=Image.ADAPTIVE, colors=16) for _, f, *_ in frames]
             ims[0].save(path, save_all=True, append_images=ims[1:], duration=40, loop=0, optimize=True)
-        gif(run('side left\nlayer 0\nac 1\nsc 1\nrun 600\nrec a 12 40\nlayer 3\nrec b 14 40\nmods 8\nrec c 10 40\nmods 0\nlayer 0\nrec d 14 40\nlayer 6\nrec e 16 40\nlayer 0\nrec f 20 40\n', tmp, exe),
+        gif(run('side left\ndefault 0\nac 1\nsc 1\nsocd 1\nrun 600\nrec a 12 40\nhold 3\nrec b 20 40\nlock 3\nrec c 14 40\nlock 0\nhold 0\nrec d 16 40\nhold 6\nrec e 20 40\nhold 0\nrec f 20 40\n', tmp, exe),
             os.path.join(outdir, 'left.gif'))
-        gif(run('side right\nlayer 0\nrun 400\nrec a 10 40\ntype 60 90\nrec b 25 40\nmods 2\nrec c 12 40\nmods 0\nrun 4000\nrec d 25 40\n', tmp, exe),
+        gif(run('side right\ndefault 0\nac 1\nsc 1\nsocd 1\nrun 400\nrec a 10 40\ntype 60 90\nrec b 20 40\ncw 1\nrec c 16 40\ncw 0\nrec d 14 40\nsocd 0\nrec e 16 40\ncaps 1\nrec f 16 40\ncaps 0\nsocd 1\nrec g 18 40\n', tmp, exe),
             os.path.join(outdir, 'right.gif'))
     print('ok', outdir)

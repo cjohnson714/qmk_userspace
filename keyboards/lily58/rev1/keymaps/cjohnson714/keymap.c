@@ -4,31 +4,33 @@
 // This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 2 of the License, or (at your option) any later version. This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details. You should have received a copy of the GNU General Public License along with this program. If not, see <http://www.gnu.org/licenses/>.
 #include QMK_KEYBOARD_H
 
-#ifdef OLED_ENABLE
 #include "transactions.h"
 #include "i2c_master.h"
 #include "oled_art.h"
 
 // Two 128x32 screens, one composition, set in Inter. They are mounted on end; all type runs along
 // their long side, like the spine of a book, the same on both.
-// Typing (Qwerty, Game, WoW, Button): the left screen names the layer, the right one shows your speed.
-// Hold a layer and its cheat sheet appears on the screen above the hand that does the pressing, while
-// the name moves to the other screen: Nav and Window map the right hand; Number, Symbol and
-// Function map the left. Along the bottom of each named screen, four short rules mark the home-row
-// mods in that hand's finger order; a held mod rises onto its rule. Toggles show their label when on
-// and a short dash when off. Every frame is drawn whole; only blocks that changed go over I2C.
+// One typeface in two sizes, one baseline across both screens. The left screen names the layer (a
+// held one after a moment's hold); the right one shows your speed. Only what is out of the ordinary
+// gets a word (a note on the right), and a locked layer's name ends in a full stop. Every frame is
+// drawn whole; only blocks that changed go over I2C.
 
-enum layers { BASE, TAP, BUTTON, NAV, MOUSE, NUM, SYM, FUN, WOW, LAYERS };  // MIRYOKU_LAYER_LIST order
-extern bool socd_cleaner_enabled;
+enum layers { BASE, TAP, WOW, NAV, MOUSE, NUM, SYM, FUN, LAYERS };  // manna-harbour_miryoku.h's order
+extern bool socd_pref;
+extern uint8_t locked_layer;  // in manna-harbour_miryoku.c: the held layer kept on, 0 = none
 
 #define BRIGHT 128
 #define DIM 0               // after 30 s idle: as low as the panel goes
 #define DIM_MS 30000
 #define OFF_MS 300000       // dark after 5 min idle
-#define FRAME_MS 30         // about 33 fps: transitions glide instead of step
+#define STILL_FRAMES 2000   // a screen dims after a minute (2000 frames) with nothing new, even while
+                            // typing: text held bright for hours burns into the panel. With no notes
+                            // the right screen stays bright, since its number keeps changing
+#define FRAME_MS 30         // at most 33 fps (fewer if the panel's bus can't keep up): transitions glide
+#define HOLD_FRAMES 8       // a held layer shows after this many frames held (about 250 ms)
 
 // What the right half (USB) sends the left half.
-typedef struct { uint8_t layer, leds, mods, taps; bool ac, sc, cw, socd; } status_t;
+typedef struct { uint8_t layer, base, leds, taps, lock; bool ac, sc, cw, socd; } status_t;
 static status_t st;
 static void status_recv(uint8_t in_len, const void *in, uint8_t out_len, void *out) { memcpy(&st, in, sizeof(st)); }
 void keymap_post_init(void) { transaction_register_rpc(USER_SYNC_TOGGLES, status_recv); }
@@ -36,8 +38,7 @@ void keymap_post_init(void) { transaction_register_rpc(USER_SYNC_TOGGLES, status
 // Typing speed, counted on the right half (it sees every key). Only seconds in which you typed count,
 // so the number holds while you stop to think or look down, and settles at your real pace.
 static uint8_t taps, now_keys, typed[8], typed_n;
-void keymap_on_press(uint16_t keycode, keyrecord_t *record) {  // called from process_record_user
-  (void)keycode, (void)record;
+void keymap_on_press(void) {  // called from process_record_user
   taps++;
   if (now_keys < 255) now_keys++;
 }
@@ -45,13 +46,13 @@ void keymap_on_press(uint16_t keycode, keyrecord_t *record) {  // called from pr
 void housekeeping_task_user(void) {
   if (!is_keyboard_master()) return;
   static status_t sent;
-  static uint32_t last = 0;
-  status_t now = {get_highest_layer(layer_state | default_layer_state), host_keyboard_led_state().raw,
-                  get_mods(), taps, autocorrect_is_enabled(), is_sentence_case_on(), is_caps_word_on(), socd_cleaner_enabled};
+  static uint16_t last;
+  status_t now = {get_highest_layer(layer_state | default_layer_state), get_highest_layer(default_layer_state), host_keyboard_led_state().raw,
+                  taps, locked_layer, autocorrect_is_enabled(), is_sentence_case_on(), is_caps_word_on(), socd_pref};
   st = now;
   // send on change, and every half second in case the left half was replugged
-  if (memcmp(&now, &sent, sizeof(now)) || timer_elapsed32(last) > 500) {
-    if (transaction_rpc_send(USER_SYNC_TOGGLES, sizeof(now), &now)) { sent = now; last = timer_read32(); }
+  if (memcmp(&now, &sent, sizeof(now)) || timer_elapsed(last) > 500) {
+    if (transaction_rpc_send(USER_SYNC_TOGGLES, sizeof(now), &now)) { sent = now; last = timer_read(); }
   }
 }
 
@@ -60,168 +61,113 @@ oled_rotation_t oled_init_user(oled_rotation_t rotation) {
 }
 
 // ---- drawing ---------------------------------------------------------------
-static uint8_t *buf;
+static uint8_t buf[OLED_MATRIX_SIZE];  // the frame (QMK keeps its own copy: what the panel should show)
 static int8_t dx;  // shifts everything a pixel now and then, so nothing burns in
-
 static void col(uint8_t x, int8_t y, uint8_t b) {  // 8 pixels down from (x, y), clipped to the screen
-  x += dx;
+  x += dx;  // off the left edge wraps past 127, so it clips too
   if (x > 127 || y < -7 || y > 31) return;
   int8_t p = y >> 3;
   for (uint16_t v = (uint16_t)b << (y & 7); v; v >>= 8, p++)
     if ((uint8_t)p < 4) buf[p * 128 + x] |= (uint8_t)v;
 }
-static void rule(uint8_t x0, uint8_t x1, int8_t y) { for (; x0 <= x1; x0++) col(x0, y, 1); }
 
-static uint8_t glyph(uint8_t g, uint8_t x, int8_t y) {  // an Inter glyph with its pen at x; returns the advance
-  const uint8_t *s = HERO_BITS + pgm_read_word(&HERO[g].at);
-  int8_t lp = pgm_read_byte(&HERO[g].lsb);  // left bearing * 4 + byte-rows - 2
+static uint8_t glyph(const glyph_t *t, const uint8_t *bits, uint8_t g, uint8_t x, int8_t y) {  // pen at x; returns the advance
+  const uint8_t *s = bits + pgm_read_word(&t[g].at);
+  int8_t lp = pgm_read_byte(&t[g].lsb);  // left bearing * 4 + byte-rows - 2
   uint8_t pages = 2 + (lp & 3);
   x += lp >> 2;
-  for (uint8_t w = pgm_read_byte(&HERO[g].w); w--; x++)
+  for (uint8_t w = pgm_read_byte(&t[g].w); w--; x++)
     for (uint8_t p = 0; p < pages; p++) col(x, y + 8 * p, pgm_read_byte(s++));
-  return pgm_read_byte(&HERO[g].adv);
+  return pgm_read_byte(&t[g].adv);
+}
+// A run of type: (glyph, pen x) pairs i to end, set from x, spaced and kerned as the typeface intends.
+static void typeset(const glyph_t *t, const uint8_t *bits, const uint8_t *pairs, uint8_t i, uint8_t end, uint8_t x, int8_t y) {
+  for (; i < end; i++) glyph(t, bits, pgm_read_byte(&pairs[2 * i]), x + pgm_read_byte(&pairs[2 * i + 1]), y);
 }
 
-static void word(uint8_t l, int8_t y, bool right) {  // a layer name, spaced and kerned as the typeface intends
-  uint8_t x = right ? 127 - pgm_read_byte(&WORD_W[l]) : 1;
-  for (uint8_t i = pgm_read_byte(&WORD_AT[l]); i < pgm_read_byte(&WORD_AT[l + 1]); i++)
-    glyph(pgm_read_byte(&WORD_PAIRS[2 * i]), x + pgm_read_byte(&WORD_PAIRS[2 * i + 1]), y);
+// One baseline for both screens: BIG capitals centred on the 32 rows, descenders hanging below.
+#define TOP ((32 - BIG_CAP) / 2)
+#define BASELINE (TOP + BIG_CAP - 1)
+
+// ROLL: an ease-out over 7 frames (about 200 ms), a page (32 rows) to 0. A new name glides up into
+// place and settles; the full stop and the notes come in on the same curve.
+static const uint8_t ROLL[] = {32, 22, 13, 7, 4, 1, 0};
+
+// Left screen: the name, and a full stop after it while the layer is locked: the layer stops there.
+// The stop rises onto the baseline, and stays with its own name as it goes.
+static uint8_t dot, dot_l;  // 0 (gone) .. 6 (in place); the layer it belongs to
+static void title(uint8_t l, int8_t y) {
+  typeset(BIG, BIG_BITS, WORD_PAIRS, pgm_read_byte(&WORD_AT[l]), pgm_read_byte(&WORD_AT[l + 1]), 1, y + TOP);
+  if (dot && l == dot_l) glyph(BIG, BIG_BITS, BIG_DOT, 1 + pgm_read_byte(&WORD_DOT[l]), y + TOP + ROLL[dot] / 4);
 }
 
-static uint8_t number(uint8_t n) {  // right-aligned to the screen edge; returns its left x
-  uint8_t d[3], k = 0, w = 0;
-  do d[k] = n % 10, w += pgm_read_byte(&HERO[d[k]].adv), k++; while (n /= 10);  // digits are glyphs 0-9
-  uint8_t x0 = 127 - w;
-  for (uint8_t x = x0; k--;) x += glyph(d[k], x, 0);
-  return x0;
-}
-
-static uint8_t micro(const char *s, uint8_t x, int8_t y) {  // 3x5 caps; returns the x after the text
-  for (; *s; s++, x += 4) {
-    const uint8_t *g = MICRO + 3 * (strchr_P(MICRO_CHARS, *s) - MICRO_CHARS);
-    for (uint8_t i = 0; i < 3; i++) col(x + i, y, pgm_read_byte(g + i));
+// Right screen: the speed, and notes only for what is out of the ordinary. AC and SC are normally
+// on, and normally paused in games; SOCD is normally on; Caps Word and Caps Lock are normally off. A
+// note slides in from the left edge on the baseline (a second one above it) and back out when things
+// are normal again; nothing is said while they are.
+enum { NONE = 255 };  // the NOTE_* names come from export.py, with the notes themselves
+static uint8_t note[3], seen[3];  // per kind (caps, SOCD, AC/SC): its note, and 0 (gone) .. 6 (in place)
+static bool tick(void) {  // true while the full stop or a note is moving
+  bool moved = false;
+  if (st.lock) dot_l = st.lock;
+  if (st.lock ? dot < 6 : dot > 0) dot += st.lock ? 1 : -1, moved = true;
+  bool game = st.base == TAP || st.base == WOW;
+  uint8_t odd = (st.ac == game) | (st.sc == game) << 1;  // bit 0: AC is unusual here, bit 1: SC
+  uint8_t now[] = {st.leds & 2 ? NOTE_CAPS_LOCK : st.cw ? NOTE_CAPS_WORD : NONE, st.socd ? NONE : NOTE_SOCD_OFF,
+                   odd ? (game ? NOTE_AC_ON : NOTE_AC_OFF) + odd - 1 : NONE};
+  for (uint8_t k = 0; k < 3; k++) {
+    bool on = now[k] != NONE;
+    if (on) note[k] = now[k];  // kept while it slides out
+    if (on ? seen[k] < 6 : seen[k] > 0) seen[k] += on ? 1 : -1, moved = true;
   }
-  return x;
-}
-#define MICRO_W(n) (4 * (n) - 1)
-
-// One cheat-sheet label centred on cx in the row starting at y. Words that micro caps can set are set
-// in micro caps, centred on the row; anything else in QMK's 5x7 font.
-static void label(const char *s, uint8_t cx, int8_t y) {
-  uint8_t n = strlen(s), w = 0;
-  bool caps = n > 1;
-  for (uint8_t i = 0; i < n; i++) caps &= strchr_P(MICRO_CHARS, s[i]) != NULL;
-  if (caps) { micro(s, cx - MICRO_W(n) / 2, y + (SMALL_H - 5) / 2); return; }
-  for (uint8_t i = 0; i < n; i++) w += pgm_read_byte(&SMALL[strchr_P(SMALL_CHARS, s[i]) - SMALL_CHARS].w) + 1;
-  for (uint8_t i = 0, x = cx - w / 2; i < n; i++, x++) {
-    uint8_t g = strchr_P(SMALL_CHARS, s[i]) - SMALL_CHARS;
-    const uint8_t *b = SMALL_BITS + pgm_read_byte(&SMALL[g].at);
-    for (uint8_t c = pgm_read_byte(&SMALL[g].w); c--; x++) col(x, y, pgm_read_byte(b++));
-  }
-}
-
-// Clears everything from row y down: how a cheat sheet unrolls, top to bottom.
-static void clear_below(uint8_t y) {
-  if (y > 31) return;
-  for (uint8_t p = y >> 3, keep = (1 << (y & 7)) - 1, x = 0; x < 128; x++) buf[p * 128 + x] &= keep;
-  memset(buf + ((y >> 3) + 1) * 128, 0, (3 - (y >> 3)) * 128);
-}
-
-// A layer's cheat sheet: 5 columns x 3 rows, in key order. shown: how many rows of pixels are unrolled.
-static void sheet(uint8_t g, uint8_t shown) {
-  const char *p = GRIDS;
-  for (uint8_t skip = g * 15; skip; p++) skip -= pgm_read_byte(p) == '\t';
-  for (uint8_t i = 0; i < 15; i++) {
-    char s[6], c;
-    uint8_t k = 0;
-    while ((c = pgm_read_byte(p)) && c != '\t') s[k++] = c, p++;
-    s[k] = 0, p += c == '\t';
-    if (k) label(s, 13 + (i % 5) * 51 / 2, (i / 5) * (32 - SMALL_H) / 2);  // rows at the top, middle and bottom
-  }
-  clear_below(shown);
-}
-
-// A label at the right edge when on; a short dash in its place when off.
-static void flag(const char *s, int8_t y, bool on) {
-  if (on) micro(s, 126 - MICRO_W(strlen(s)), y); else rule(123, 125, y + 2);
-}
-
-// The four mod slots along the bottom edge: a short rule each; a held mod's label rises onto its rule.
-// order: mod bits (CTL SFT ALT GUI = 0..3) in finger order, 2 bits each.
-static uint8_t rise[2][4];  // frames each slot has been held, per screen side
-static void mods(uint8_t m, uint8_t order, bool right) {
-  static const char LAB[][4] PROGMEM = {"CTL", "SFT", "ALT", "GUI"};
-  m |= m >> 4;  // a mod counts whichever hand holds it
-  for (uint8_t i = 0; i < 4; i++, order >>= 2) {
-    uint8_t b = order & 3, cx = 16 + 32 * i, *r = &rise[right][i];
-    rule(cx - 5, cx + 5, 31);
-    if (m >> b & 1) {
-      char s[4];
-      strcpy_P(s, LAB[b]);
-      if (*r < 3) (*r)++;
-      micro(s, cx - 5, 28 - *r);  // rises up onto the rule
-    } else *r = 0;
-  }
-}
-#define ORDER(a, b, c, d) ((a) | (b) << 2 | (c) << 4 | (d) << 6)
-enum { CTL, SFT, ALT, GUI };
-#define LEFT_HAND ORDER(GUI, ALT, CTL, SFT)   // pinky to index
-#define RIGHT_HAND ORDER(SFT, CTL, ALT, GUI)  // index to pinky
-
-static bool name_right(uint8_t l) { return l == NUM || l == SYM || l == FUN; }  // the left hand does the pressing
-
-// A cubic ease-out, 22 (1 - t)^3, over 7 frames (about 200 ms): a new name glides up into place and
-// settles; a cheat sheet unrolls on the same curve.
-static const int8_t ROLL[] = {22, 15, 9, 5, 3, 1, 0};
-#define UNROLLED(roll) (32 - ROLL[roll] * 32 / 22)
-
-static void draw_name(uint8_t L, uint8_t prev, uint8_t roll, bool right) {
-  int8_t y = ROLL[roll];
-  word(L, y, right);
-  if (y && name_right(prev) == right) word(prev, y - 23, right);
-  for (uint8_t x = 0; x < 128; x++) buf[256 + x] &= 0x3F;  // a name lives in rows 0-21 only
-  memset(buf + 384, 0, 128);
-  mods(st.mods, right ? RIGHT_HAND : LEFT_HAND, right);
-}
-
-static void draw_left(uint8_t L, uint8_t prev, uint8_t roll) {
-  if (name_right(L)) { sheet(pgm_read_byte(&GRID_OF[L]), UNROLLED(roll)); return; }
-  draw_name(L, prev, roll, false);
-  if (L == TAP || L == WOW) {
-    flag(L == WOW ? "ESDF" : "WASD", 1, true);
-    flag("SOCD", 8, st.socd);
-  } else {
-    bool caps = st.leds & 2;
-    flag("AC", 1, st.ac), flag("SC", 8, st.sc), flag(caps ? "CL" : "CW", 15, st.cw || caps);
-  }
+  return moved;
 }
 
 static uint16_t shown;  // the speed on screen, x16, easing toward the real one
-static void draw_right(uint8_t L, uint8_t prev, uint8_t roll) {
-  if (name_right(L)) { draw_name(L, prev, roll, true); return; }
-  uint8_t g = pgm_read_byte(&GRID_OF[L]);
-  if (g != 255) { sheet(g, UNROLLED(roll)); return; }
-  uint16_t sum = 0;
-  for (uint8_t i = 0; i < 8; i++) sum += typed[i];
-  uint8_t n = typed_n < 8 ? typed_n : 8;
-  uint16_t want = n ? sum * 12 / n * 16 : 0;  // presses a second -> words a minute (5 presses a word)
-  shown += ((int16_t)(want - shown)) / 6;
-  micro("WPM", number((shown + 8) >> 4) - 15, 11);  // set beside the figure, on its baseline
-  mods(st.mods, RIGHT_HAND, true);
+
+// The left screen names the layer, held ones too; the right one shows your speed. A new name rises
+// from the bottom edge and pushes the old one off the top.
+static void draw(uint8_t L, uint8_t prev, uint8_t roll, bool right) {
+  if (right) {
+    uint16_t n = (shown + 8) >> 4;  // the figure, flush right; digits are BIG glyphs 0-9
+    if (n > 399) n = 399;  // 33 presses a second for 8 s; past it the figure would touch a note
+    uint8_t d[3], k = 0, w = 0;
+    do d[k] = n % 10, w += pgm_read_byte(&BIG[d[k]].adv), k++; while (n /= 10);
+    for (uint8_t x = 127 - w; k--;) x += glyph(BIG, BIG_BITS, d[k], x, TOP);
+    int8_t y = BASELINE - SMALL_CAP + 1;
+    // ponytail: two lines; a third note waits until one clears. Beside "Caps word" the figure leaves 2 px
+    // at 2xx wpm and 1 px at 3xx
+    for (uint8_t i = 0; i < 3 && y > 0; i++)
+      if (seen[i]) typeset(SMALL, SMALL_BITS, NOTE_PAIRS, pgm_read_byte(&NOTE_AT[note[i]]), pgm_read_byte(&NOTE_AT[note[i] + 1]), 1 - ROLL[seen[i]] * 3, y), y -= 13;
+    return;
+  }
+  int8_t y = ROLL[roll];
+  title(L, y);
+  if (y) title(prev, y - 32);
 }
+
+extern OLED_BLOCK_TYPE oled_dirty;  // QMK's oled_driver.c: the blocks not yet sent to the panel
 
 bool oled_task_user(void) {
   // how long since a key was pressed (the left half counts the right half's key presses)
-  static uint8_t seen;
+  static uint8_t taps_seen;
   static uint32_t at;
-  if (st.taps != seen) seen = st.taps, at = timer_read32();
+  if (st.taps != taps_seen) taps_seen = st.taps, at = timer_read32();
   uint32_t idle = is_keyboard_master() ? last_input_activity_elapsed() : timer_elapsed32(at);
   if (idle > OFF_MS) { oled_off(); return false; }
   oled_on();
-  static uint8_t lvl;  // full brightness at once, a slow fade down to dim
-  uint8_t want = idle < DIM_MS ? BRIGHT : DIM;
+  // A new frame waits until the panel has all of the last one. QMK sends one block a main loop, top
+  // rows first: when frames came faster than that, the top kept jumping the queue and the bottom rows
+  // froze mid-slide (sticky pixels). Frames now come as fast as the bus allows, at most one per FRAME_MS.
+  static uint16_t frame_at, sec_at;
+  if (timer_elapsed(frame_at) < FRAME_MS || oled_dirty) return false;
+  frame_at = timer_read();
+  static uint8_t lvl;  // full brightness at once; down to dim, an eighth of the way a frame (under a second)
+  static uint16_t still;  // frames since anything new: a name, the full stop, a note
+  bool fixed = is_keyboard_left() || (seen[0] | seen[1] | seen[2]);  // text that could burn in is up
+  uint8_t want = idle < DIM_MS && (!fixed || still < STILL_FRAMES) ? BRIGHT : DIM;
   if (lvl != want) {
-    oled_set_brightness(lvl = lvl < want || lvl - want < 4 ? want : lvl - 4);
+    oled_set_brightness(lvl = lvl < want ? want : lvl - ((lvl - want + 7) >> 3));  // eases out, lands exactly
     // At the bottom, go past what contrast alone can do: shorter pre-charge, lower VCOMH.
     static bool deep;
     if ((lvl == DIM) != deep) {
@@ -230,42 +176,38 @@ bool oled_task_user(void) {
       i2c_transmit(OLED_DISPLAY_ADDRESS << 1, cmd, sizeof(cmd), 100);
     }
   }
-
-  static uint16_t frame_at, sec_at;
-  if (timer_elapsed(frame_at) < FRAME_MS) return false;
-  frame_at = timer_read();
   if (timer_elapsed(sec_at) >= 1000) {
     sec_at += 1000;
     if (now_keys) typed[typed_n++ & 7] = now_keys, now_keys = 0;
     if (typed_n > 15) typed_n -= 8;  // keep the count meaning "at least 8" without overflowing
   }
 
-  static uint8_t L, prev, roll = sizeof ROLL - 1;
+  // A held layer shows once it has been held a moment, so a quick symbol or arrow mid-word leaves the
+  // screen alone; typing layers show at once, and so does letting go.
+  static uint8_t L, prev, roll = sizeof ROLL - 1, next, held;
   uint8_t now = st.layer < LAYERS ? st.layer : BASE;
-  if (now != L) prev = L, L = now, roll = 0;
+  if (now != next) next = now, held = 0; else if (held < HOLD_FRAMES) held++;
+  if (now != L && (now < NAV || held == HOLD_FRAMES)) prev = L, L = now, roll = 0;
   else if (roll < sizeof ROLL - 1) roll++;
   dx = (int8_t[]){0, 1, 0, -1}[(timer_read32() / 180000) & 3];
 
-  buf = (uint8_t *)oled_read_raw(0).current_element;
-  memset(buf, 0, OLED_MATRIX_SIZE);
-  if (is_keyboard_left()) draw_left(L, prev, roll); else draw_right(L, prev, roll);
-  // Send only the blocks that changed: compare a hash per block, and poke changed ones dirty.
-  static uint16_t sums[OLED_BLOCK_COUNT];
-  for (uint8_t b = 0; b < OLED_BLOCK_COUNT; b++) {
-    uint8_t *q = buf + b * OLED_BLOCK_SIZE;
-    uint16_t s = 0;
-    for (uint8_t i = 0; i < OLED_BLOCK_SIZE; i++) s = (s << 1 | s >> 15) ^ q[i];
-    if (s != sums[b]) { sums[b] = s; uint8_t v = *q; *q = ~v; oled_write_raw_byte(v, b * OLED_BLOCK_SIZE); }
+  memset(buf, 0, sizeof buf);
+  bool right = !is_keyboard_left();
+  if (right) {  // ease the speed toward the last 8 seconds of typing
+    uint16_t sum = 0;
+    for (uint8_t i = 0; i < 8; i++) sum += typed[i];
+    uint8_t n = typed_n < 8 ? typed_n : 8;
+    uint16_t want = n ? sum * 12 / n * 16 : 0;  // presses a second -> words a minute (5 presses a word)
+    shown += ((int16_t)(want - shown)) / 6;
   }
+  if (tick() || roll < sizeof ROLL - 1) still = 0;  // anything new: full brightness at once
+  else if (still < STILL_FRAMES) still++;
+  draw(L, prev, roll, right);
+  // QMK compares every byte and sends only the blocks that changed. ponytail: a second 512-byte frame
+  // (RAM: 1.7 of 2.5 KB) instead of a checksum per block, which cost flash and could miss a change.
+  oled_write_raw((const char *)buf, sizeof buf);
   return false;
 }
-#endif
 
-const char chordal_hold_layout[MATRIX_ROWS][MATRIX_COLS] PROGMEM =
-    LAYOUT(
-        'L', 'L', 'L', 'L', 'L', 'L',            'R', 'R', 'R', 'R', 'R', 'R', 
-        'L', 'L', 'L', 'L', 'L', 'L',            'R', 'R', 'R', 'R', 'R', 'R', 
-        'L', 'L', 'L', 'L', 'L', 'L',            'R', 'R', 'R', 'R', 'R', 'R', 
-        'L', 'L', 'L', 'L', 'L', 'L', 'L',  'R', 'R', 'R', 'R', 'R', 'R', 'R', 
-                       'L', 'L', 'L', 'L',  'R', 'R', 'R', 'R'
-    );
+// Chordal Hold: which hand a key is on. The left half's matrix rows come first.
+char chordal_hold_handedness(keypos_t key) { return key.row < MATRIX_ROWS / 2 ? 'L' : 'R'; }

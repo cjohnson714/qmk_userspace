@@ -4,6 +4,7 @@
 *~
 .DS_Store
 ._*
+__pycache__/
 
 # Firmware files
 *.hex
@@ -18,8 +19,6 @@ compile_commands.json
 # Personal text the Macro layer types (see users/cjohnson714/secrets.example.h)
 users/cjohnson714/secrets.h
 
-# Wallpaper fonts (see wallpaper/README.md) and its rendered output
-wallpaper/maple/
-wallpaper/*.ttf
+# The wallpaper's rendered output
 wallpaper/*.html
 wallpaper/*.png
