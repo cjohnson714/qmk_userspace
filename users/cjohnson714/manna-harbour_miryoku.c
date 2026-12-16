@@ -8,19 +8,30 @@
 #include "manna-harbour_miryoku.h"
 #include "keymap_introspection.h"
 
-// One table per layer, in layer order, except WoW: its lookups read Game's table, and the layers above it
-// sit one table lower. The 36-key layers sit on the middle of the board (LAYOUT_miryoku, the keymap's config.h).
+// Game is the one full-board table, and WoW reads it too. The six 36-key layers keep only their 36 keys
+// (keys36, Base first, then Nav to Fun), and U_POS says which of the 36 each switch is: 0 for the outer keys
+// they leave empty (LAYOUT_miryoku, the keymap's config.h). That saves 164 bytes of flash.
 const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
-    U_MACRO_VA_ARGS(LAYOUT_miryoku, MIRYOKU_LAYER_BASE),
     U_MACRO_VA_ARGS(LAYOUT, MIRYOKU_LAYER_TAP),
-    U_MACRO_VA_ARGS(LAYOUT_miryoku, MIRYOKU_LAYER_NAV),
-    U_MACRO_VA_ARGS(LAYOUT_miryoku, MIRYOKU_LAYER_MOUSE),
-    U_MACRO_VA_ARGS(LAYOUT_miryoku, MIRYOKU_LAYER_NUM),
-    U_MACRO_VA_ARGS(LAYOUT_miryoku, MIRYOKU_LAYER_SYM),
-    U_MACRO_VA_ARGS(LAYOUT_miryoku, MIRYOKU_LAYER_FUN),
 };
+#define MIRYOKU36(K00, K01, K02, K03, K04, K05, K06, K07, K08, K09, K10, K11, K12, K13, K14, K15, K16, K17, K18, K19, K20, K21, K22, K23, K24, K25, K26, K27, K28, K29, N30, N31, K32, K33, K34, K35, K36, K37, N38, N39) \
+    {K00, K01, K02, K03, K04, K05, K06, K07, K08, K09, K10, K11, K12, K13, K14, K15, K16, K17, K18, K19, K20, K21, K22, K23, K24, K25, K26, K27, K28, K29, K32, K33, K34, K35, K36, K37}
+static const uint16_t PROGMEM keys36[][36] = {
+    U_MACRO_VA_ARGS(MIRYOKU36, MIRYOKU_LAYER_BASE),
+    U_MACRO_VA_ARGS(MIRYOKU36, MIRYOKU_LAYER_NAV),
+    U_MACRO_VA_ARGS(MIRYOKU36, MIRYOKU_LAYER_MOUSE),
+    U_MACRO_VA_ARGS(MIRYOKU36, MIRYOKU_LAYER_NUM),
+    U_MACRO_VA_ARGS(MIRYOKU36, MIRYOKU_LAYER_SYM),
+    U_MACRO_VA_ARGS(MIRYOKU36, MIRYOKU_LAYER_FUN),
+};
+static const uint8_t PROGMEM U_POS[MATRIX_ROWS][MATRIX_COLS] = LAYOUT_miryoku(
+    1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
+    21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 0, 0, 31, 32, 33, 34, 35, 36, 0, 0);
 uint16_t keymap_key_to_keycode(uint8_t layer, keypos_t key) {
-    return keycode_at_keymap_location(layer - (layer >= U_WOW), key.row, key.col);
+    if (layer == U_TAP || layer == U_WOW) return keycode_at_keymap_location(0, key.row, key.col);
+    const uint8_t i = pgm_read_byte(&U_POS[key.row][key.col]);
+    if (!i || layer > U_FUN) return KC_NO;
+    return pgm_read_word(&keys36[layer ? layer - 2 : 0][i - 1]);
 }
 
 static bool alt_tab_held = false;
@@ -32,7 +43,10 @@ void keymap_on_press(void);  // in keymap.c: counts presses for the typing speed
 #    include "secrets.h"
 #endif
 #ifndef SECRET_EMAIL
-#    define SECRET_EMAIL ""
+#    define SECRET_EMAIL "@gmail.com"  // no secrets.h (the GitHub build): just the domain
+#endif
+#ifndef SECRET_EMAIL_ALT  // Shift + the email key; empty means Shift types SECRET_EMAIL too
+#    define SECRET_EMAIL_ALT ""
 #endif
 
 // Double-tap keys: the same key twice within this many ms. They replace Miryoku's tap dances,
@@ -104,7 +118,13 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
         return false;
     }
     if (keycode == U_EMAIL) {
-        if (record->event.pressed) SEND_STRING(SECRET_EMAIL);
+        if (record->event.pressed) {
+            const uint8_t mods = get_mods();
+            del_mods(MOD_MASK_SHIFT);  // the address goes out as written, not in capitals
+            if ((mods & MOD_MASK_SHIFT) && sizeof(SECRET_EMAIL_ALT) > 1) SEND_STRING(SECRET_EMAIL_ALT);
+            else SEND_STRING(SECRET_EMAIL);
+            set_mods(mods);
+        }
         return false;
     }
     if ((keycode == U_ALT_TAB || keycode == U_ALT_STAB) && record->event.pressed) {
