@@ -17,3 +17,4 @@
 // Space savers for the Pro Micro's 28 KB: features this keymap doesn't use.
 #undef LOCKING_SUPPORT_ENABLE      // no mechanically locking Caps Lock switches
 #undef LOCKING_RESYNC_ENABLE
+#define CAPS_WORD_IDLE_TIMEOUT 0    // Caps Word ends on space or punctuation, not after 5 s idle (saves 62 bytes)

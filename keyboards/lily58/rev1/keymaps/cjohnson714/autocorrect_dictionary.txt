@@ -123,6 +123,8 @@ embarass -> embarrass
 gaurd -> guard
 # Added: programming
 lenght -> length
+retrun -> return
+reutrn -> return
 fucntion -> function
 funciton -> function
 fitler -> filter

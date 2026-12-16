@@ -172,8 +172,8 @@ bool oled_task_user(void) {
     static bool deep;
     if ((lvl == DIM) != deep) {
       deep = lvl == DIM;
-      const uint8_t cmd[] = {0x00, 0xD9, deep ? 0x11 : 0xF1, 0xDB, deep ? 0x00 : 0x20};
-      i2c_transmit(OLED_DISPLAY_ADDRESS << 1, cmd, sizeof(cmd), 100);
+      static const uint8_t PROGMEM cmd[2][5] = {{0x00, 0xD9, 0xF1, 0xDB, 0x20}, {0x00, 0xD9, 0x11, 0xDB, 0x00}};
+      i2c_transmit_P(OLED_DISPLAY_ADDRESS << 1, cmd[deep], 5, 100);
     }
   }
   if (timer_elapsed(sec_at) >= 1000) {
@@ -189,7 +189,7 @@ bool oled_task_user(void) {
   if (now != next) next = now, held = 0; else if (held < HOLD_FRAMES) held++;
   if (now != L && (now < NAV || held == HOLD_FRAMES)) prev = L, L = now, roll = 0;
   else if (roll < sizeof ROLL - 1) roll++;
-  dx = (int8_t[]){0, 1, 0, -1}[(timer_read32() / 180000) & 3];
+  dx = (int8_t[]){0, 1, 0, -1}[(timer_read32() >> 18) & 3];
 
   memset(buf, 0, sizeof buf);
   bool right = !is_keyboard_left();
@@ -198,7 +198,7 @@ bool oled_task_user(void) {
     for (uint8_t i = 0; i < 8; i++) sum += typed[i];
     uint8_t n = typed_n < 8 ? typed_n : 8;
     uint16_t want = n ? sum * 12 / n * 16 : 0;  // presses a second -> words a minute (5 presses a word)
-    shown += ((int16_t)(want - shown)) / 6;
+    shown += ((int16_t)(want - shown)) / 4;
   }
   if (tick() || roll < sizeof ROLL - 1) still = 0;  // anything new: full brightness at once
   else if (still < STILL_FRAMES) still++;

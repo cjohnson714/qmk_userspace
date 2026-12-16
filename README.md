@@ -48,6 +48,6 @@ Nothing here uses mouse keys, media keys, key overrides, Auto Shift, console or 
 
 ## Build
 
-GitHub Actions builds against the newest QMK on every push and once a day. It only makes a release when the firmware changes, so flash whenever a new one shows up. Your email comes from the `SECRET_EMAIL` repository secret.
+GitHub Actions builds against the newest QMK on every push and once a day. It only makes a release when the firmware changes, so flash whenever a new one shows up. Releases hold no email address: the email key types just `@gmail.com` there.
 
-To build locally, put your email in `users/cjohnson714/secrets.h` (see `secrets.example.h`), run `qmk config user.overlay_dir="$(realpath .)"` in this folder, then run `qmk compile -kb lily58/rev1 -km cjohnson714`.
+To build locally with your full addresses, put them in `users/cjohnson714/secrets.h` (see `secrets.example.h`), run `qmk config user.overlay_dir="$(realpath .)"` in this folder, then run `qmk compile -kb lily58/rev1 -km cjohnson714`.
