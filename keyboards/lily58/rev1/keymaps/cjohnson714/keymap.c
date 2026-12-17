@@ -102,21 +102,41 @@ static void typeset(const glyph_t *t, const uint8_t *bits, const uint8_t *pairs,
 #define TOP ((32 - BIG_CAP) / 2)
 #define BASELINE (TOP + BIG_CAP - 1)
 
-// A move (a new name, the full stop, a note) lasts MOVE_MS and eases out. rows(t): how far it still has
-// to go t ms in, 32 * (1 - t / MOVE_MS)^2, a page (32 rows) down to 0. step(): t a frame later, dt ms on.
-#define MOVE_MS 200
-static __attribute__((noinline)) uint8_t rows(uint8_t t) {
+// A move (a new name, the full stop, a note) lasts MOVE_MS and eases out hard, then settles: rows(t) is
+// how far it still has to go t ms in, 32 * (1 - t / MOVE_MS)^3, a page (32 rows) down to 0, except that
+// it runs one row past the mark (-1) and comes back over its last stretch, a small landing. Played
+// backwards (a note or the stop leaving) the same row is a small lift before it goes. step(): t a frame
+// later, dt ms on.
+#define MOVE_MS 250
+#define SETTLE_MS 185  // past the mark from here until SETTLE_END
+#define SETTLE_END 230
+static __attribute__((noinline)) int8_t rows(uint8_t t) {
   uint8_t r = MOVE_MS - t;
-  return ((uint16_t)r * r + 625) / 1250;  // MOVE_MS^2 / 32 = 1250
+  uint8_t u = (uint16_t)r * r >> 8, v = (uint16_t)u * r >> 8;  // r^3 / 65536, up to 238
+  int8_t y = (uint16_t)v * 35 >> 8;  // 32 at the start
+  return y - ((uint8_t)(t - SETTLE_MS) < SETTLE_END - SETTLE_MS);
 }
 static __attribute__((noinline)) uint8_t step(uint8_t t, bool in, uint8_t dt) { return in ? (t + dt < MOVE_MS ? t + dt : MOVE_MS) : (t > dt ? t - dt : 0); }
 
 // Left screen: the name, and a full stop after it while the layer is locked: the layer stops there.
 // The stop rises onto the baseline, and stays with its own name as it goes.
 static uint8_t dot, dot_l;  // 0 (gone) .. MOVE_MS (in place); the layer it belongs to
-static void title(uint8_t l, int8_t y) {
-  typeset(BIG, BIG_BITS, WORD_PAIRS, pgm_read_byte(&WORD_AT[l]), pgm_read_byte(&WORD_AT[l + 1]), 1, y + TOP);
-  if (dot && l == dot_l) glyph(BIG, BIG_BITS, BIG_DOT, 1 + pgm_read_byte(&WORD_DOT[l]), y + TOP + rows(dot) / 4);
+// A new name comes in as a wave, left to right: each letter starts its move WAVE ms per pixel of pen
+// position after the first, so the last letter of a long name lands about 50 ms after the first.
+#define WAVE_SHIFT 1  // a letter waits (pen x >> WAVE_SHIFT) ms
+#define ROLL_END (MOVE_MS + (128 >> WAVE_SHIFT))
+static __attribute__((noinline)) int8_t lift(uint16_t roll, uint8_t x, int8_t from) {  // a letter at pen x, roll ms into the change
+  uint16_t t = x >> WAVE_SHIFT;
+  t = roll > t ? roll - t : 0;
+  return rows(t < MOVE_MS ? t : MOVE_MS) + from;
+}
+static void title(uint8_t l, uint16_t roll, int8_t from) {
+  uint8_t x = 0;
+  for (uint8_t i = pgm_read_byte(&WORD_AT[l]), end = pgm_read_byte(&WORD_AT[l + 1]); i < end; i++) {
+    x = pgm_read_byte(&WORD_PAIRS[2 * i + 1]);
+    glyph(BIG, BIG_BITS, pgm_read_byte(&WORD_PAIRS[2 * i]), 1 + x, lift(roll, x, from) + TOP);
+  }
+  if (dot && l == dot_l) glyph(BIG, BIG_BITS, BIG_DOT, 1 + pgm_read_byte(&WORD_DOT[l]), lift(roll, x, from) + TOP + (rows(dot) >> 2));
 }
 
 // Right screen: the speed, and notes only for what is out of the ordinary. AC and SC are normally
@@ -145,7 +165,7 @@ static uint16_t shown;  // the speed on screen, x16, easing toward the real one
 
 // The left screen names the layer, held ones too; the right one shows your speed. A new name rises
 // from the bottom edge and pushes the old one off the top.
-static void draw(uint8_t L, uint8_t prev, uint8_t roll, bool right) {
+static void draw(uint8_t L, uint8_t prev, uint16_t roll, bool right) {
   if (right) {
     uint16_t n = (shown + 8) >> 4;  // the figure, flush right; digits are BIG glyphs 0-9
     if (n > 399) n = 399;  // 33 presses a second for 8 s; past it the figure would touch a note
@@ -159,9 +179,8 @@ static void draw(uint8_t L, uint8_t prev, uint8_t roll, bool right) {
       if (seen[i]) typeset(SMALL, SMALL_BITS, NOTE_PAIRS, pgm_read_byte(&NOTE_AT[note[i]]), pgm_read_byte(&NOTE_AT[note[i] + 1]), 1 - rows(seen[i]) * 3, y), y -= 13;
     return;
   }
-  int8_t y = rows(roll);
-  title(L, y);
-  if (y) title(prev, y - 32);
+  title(L, roll, 0);
+  if (roll < ROLL_END) title(prev, roll, -32);
 }
 
 extern OLED_BLOCK_TYPE oled_dirty;  // QMK's oled_driver.c: the blocks not yet sent to the panel
@@ -186,8 +205,8 @@ bool oled_task_user(void) {
   static uint16_t still;  // ms since anything new: a name, the full stop, a note
   bool fixed = is_keyboard_left() || (seen[0] | seen[1] | seen[2]);  // text that could burn in is up
   uint8_t want = idle < DIM_MS && (!fixed || still < STILL_MS) ? BRIGHT : DIM;
-  if (lvl != want) {
-    oled_set_brightness(lvl = lvl < want ? want : lvl - ((lvl - want + (1 << FADE_SHIFT) - 1) >> FADE_SHIFT));  // eases out, lands exactly
+  if (lvl != want) {  // up in about 60 ms (a soft wake, not a snap), down over most of a second; both ease out
+    oled_set_brightness(lvl = lvl < want ? lvl + ((want - lvl + 3) >> 2) : lvl - ((lvl - want + (1 << FADE_SHIFT) - 1) >> FADE_SHIFT));
     // At the bottom, go past what contrast alone can do: shorter pre-charge, lower VCOMH.
     static bool deep;
     if ((lvl == DIM) != deep) {
@@ -204,11 +223,12 @@ bool oled_task_user(void) {
 
   // A held layer shows once it has been held a moment, so a quick symbol or arrow mid-word leaves the
   // screen alone; typing layers show at once, and so does letting go.
-  static uint8_t L, prev, roll = MOVE_MS, next, held;  // roll: ms into the move; held: ms held
+  static uint8_t L, prev, next, held;  // held: ms held
+  static uint16_t roll = ROLL_END;  // ms into the change of name
   uint8_t now = st.layer < LAYERS ? st.layer : BASE;
   if (now != next) next = now, held = 0; else held = held + dt < HOLD_MS ? held + dt : HOLD_MS;
   if (now != L && (now < NAV || held == HOLD_MS)) prev = L, L = now, roll = 0;
-  else roll = step(roll, true, dt);
+  else if (roll < ROLL_END) roll += dt;
   dx = (int8_t[]){0, 1, 0, -1}[(timer_read32() >> 18) & 3];
 
   memset(buf, 0, sizeof buf);
@@ -220,7 +240,7 @@ bool oled_task_user(void) {
     uint16_t want = n ? sum * 12 / n * 16 : 0;  // presses a second -> words a minute (5 presses a word)
     shown += ((int16_t)(want - shown)) / SPEED_EASE;
   }
-  if (tick(dt) || roll < MOVE_MS) still = 0;  // anything new: full brightness at once
+  if (tick(dt) || roll < ROLL_END) still = 0;  // anything new: full brightness at once
   else if (still < STILL_MS) still += dt;
   draw(L, prev, roll, right);
   // QMK compares every byte and sends only the blocks that changed. ponytail: a second 512-byte frame
