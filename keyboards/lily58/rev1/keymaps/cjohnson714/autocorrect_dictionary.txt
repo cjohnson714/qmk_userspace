@@ -205,10 +205,3 @@ gaurd -> guard
 :divison -> division
 :affraid -> afraid
 :theyll: -> they'll
-:ahve: -> have
-:literaly -> literally
-:betwen -> between
-:amatuer -> amateur
-:wiil -> will
-:thye: -> they
-:filp -> flip

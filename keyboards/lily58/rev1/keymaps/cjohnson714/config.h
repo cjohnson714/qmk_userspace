@@ -9,6 +9,15 @@
 // Flash both halves with this: the right half leads, the left one follows.
 #define MASTER_RIGHT
 
+// The screens' bus, above the SSD1306's rated 400 kHz so a full frame takes about 5 ms (RP2040) or 7 ms
+// (Pro Micro) instead of 13, for smoother moves (keymap.c). Short wires and the modules' own pull-ups
+// usually manage it; if a screen shows garbage or freezes, delete these lines to go back to 400 kHz.
+#ifdef __AVR__
+#define F_SCL 800000UL
+#else
+#define I2C1_CLOCK_SPEED 1000000
+#endif
+
 #ifndef __AVR__
 // RP2040: double-tap a half's reset switch to flash it (it shows up as a drive, RPI-RP2: drop the .uf2
 // on it). One press only restarts it. Without this, flashing needs the BOOT button on the controller.
