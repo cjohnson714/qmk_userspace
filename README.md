@@ -53,7 +53,7 @@ The RP2040 build adds two things the Pro Micro build leaves out, set in `users/c
 - **Double-tap reset to flash:** the Pro Micro already opens its bootloader on one press. On the RP2040, one press restarts the half, two presses within half a second open the RPI-RP2 drive. Every start waits that half second first, to see whether a second press comes.
 - **Every held key reaches the computer (NKRO):** the Pro Micro sends six at most. QMK falls back to six by itself where a BIOS asks for it.
 
-Both boards end Caps Word after 5 seconds idle as well as on space or punctuation. Screen moves run on the clock: each takes 200 ms on the same curve, drawn as often as the screens' bus allows, up to 125 frames a second. To get there the keymap's `config.h` runs that bus at 1 MHz on the RP2040 and 800 kHz on the Pro Micro, above the screens' rated 400 kHz. Short wires usually manage it; if a screen shows garbage or freezes, delete those lines to go back to 400 kHz (moves keep their timing, with fewer steps).
+Both boards end Caps Word after 5 seconds idle as well as on space or punctuation. Screen moves run on the clock: each takes 250 ms, starting fast and slowing gently, lands a pixel past its spot and settles back, and is drawn as often as the screens' bus allows, up to 125 frames a second. A new layer name comes in as a soft wave, left to right, and the screens fade up over about 40 ms when they wake. To get there the keymap's `config.h` runs that bus at 1 MHz on the RP2040 and 800 kHz on the Pro Micro, above the screens' rated 400 kHz. Short wires usually manage it; if a screen shows garbage or freezes, delete those lines to go back to 400 kHz (moves keep their timing, with fewer steps).
 
 ## Game focus (RP2040 only)
 
