@@ -12,7 +12,7 @@
 //   shown NAME                   save what the panel shows (only blocks sent as dirty) as NAME.bin
 //   (env SIM_STALE=1: at exit, count the frames where the panel lagged the picture)
 //   (env SIM_BUS=N: send at most N blocks per 10 ms, lowest first, like a slow I2C bus; default 16)
-//   (env SIM_STEP=MS: the time step, default 10; build with -DSMOOTH_SCREENS for the RP2040's screens)
+//   (env SIM_STEP=MS: the time step, default 10)
 //   rec NAME COUNT STEP          save COUNT frames, STEP ms apart, as NAME_000.bin ...
 #include "keymap.c"
 
