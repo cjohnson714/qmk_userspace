@@ -17,4 +17,12 @@
 // Space savers for the Pro Micro's 28 KB: features this keymap doesn't use.
 #undef LOCKING_SUPPORT_ENABLE      // no mechanically locking Caps Lock switches
 #undef LOCKING_RESYNC_ENABLE
-#define CAPS_WORD_IDLE_TIMEOUT 0    // Caps Word ends on space or punctuation, not after 5 s idle (saves 62 bytes)
+#ifdef __AVR__
+#define CAPS_WORD_IDLE_TIMEOUT 0    // Pro Micro: Caps Word ends on space or punctuation only (saves 62 bytes);
+#endif                              // the RP2040 keeps QMK's default and also ends it after 5 s idle
+
+#ifndef __AVR__
+// RP2040: every held key reaches the computer (NKRO, rules.mk), not just six. QMK falls back to six
+// on its own where a BIOS asks for that.
+#define NKRO_DEFAULT_ON true
+#endif

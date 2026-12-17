@@ -23,11 +23,23 @@ extern uint8_t locked_layer;  // in manna-harbour_miryoku.c: the held layer kept
 #define DIM 0               // after 30 s idle: as low as the panel goes
 #define DIM_MS 30000
 #define OFF_MS 300000       // dark after 5 min idle
-#define STILL_FRAMES 2000   // a screen dims after a minute (2000 frames) with nothing new, even while
-                            // typing: text held bright for hours burns into the panel. With no notes
-                            // the right screen stays bright, since its number keeps changing
+// A screen dims after a minute with nothing new, even while typing: text held bright for hours burns
+// into the panel. With no notes the right screen stays bright, since its number keeps changing.
+// SMOOTH_SCREENS (RP2040, users/cjohnson714/rules.mk): twice the frames, every move the same length
+// and on the same curve, only drawn in finer steps. A full frame takes the panel's bus about 13 ms.
+#ifdef SMOOTH_SCREENS
+#define FRAME_MS 16         // at most 62 fps
+#define STILL_FRAMES 3750   // a minute
+#define HOLD_FRAMES 15      // a held layer shows after this many frames held (about 250 ms)
+#define SPEED_EASE 8        // the speed closes 1/8 of the gap a frame (same pace as 1/4 at 33 fps)
+#define FADE_SHIFT 4        // dimming takes a 16th of the way a frame (same pace as an 8th at 33 fps)
+#else
 #define FRAME_MS 30         // at most 33 fps (fewer if the panel's bus can't keep up): transitions glide
+#define STILL_FRAMES 2000   // a minute
 #define HOLD_FRAMES 8       // a held layer shows after this many frames held (about 250 ms)
+#define SPEED_EASE 4
+#define FADE_SHIFT 3
+#endif
 
 // What the right half (USB) sends the left half.
 typedef struct { uint8_t layer, base, leds, taps, lock; bool ac, sc, cw, socd; } status_t;
@@ -96,13 +108,18 @@ static void typeset(const glyph_t *t, const uint8_t *bits, const uint8_t *pairs,
 #define TOP ((32 - BIG_CAP) / 2)
 #define BASELINE (TOP + BIG_CAP - 1)
 
-// ROLL: an ease-out over 7 frames (about 200 ms), a page (32 rows) to 0. A new name glides up into
-// place and settles; the full stop and the notes come in on the same curve.
+// ROLL: an ease-out over about 200 ms, a page (32 rows) to 0. A new name glides up into place and
+// settles; the full stop and the notes come in on the same curve. STEPS: frames from start to rest.
+#ifdef SMOOTH_SCREENS
+static const uint8_t ROLL[] = {32, 27, 22, 18, 14, 11, 8, 6, 4, 2, 1, 0, 0};  // 32 * (1 - t)^2 in 12 steps, rounded
+#else
 static const uint8_t ROLL[] = {32, 22, 13, 7, 4, 1, 0};
+#endif
+#define STEPS (sizeof ROLL - 1)
 
 // Left screen: the name, and a full stop after it while the layer is locked: the layer stops there.
 // The stop rises onto the baseline, and stays with its own name as it goes.
-static uint8_t dot, dot_l;  // 0 (gone) .. 6 (in place); the layer it belongs to
+static uint8_t dot, dot_l;  // 0 (gone) .. STEPS (in place); the layer it belongs to
 static void title(uint8_t l, int8_t y) {
   typeset(BIG, BIG_BITS, WORD_PAIRS, pgm_read_byte(&WORD_AT[l]), pgm_read_byte(&WORD_AT[l + 1]), 1, y + TOP);
   if (dot && l == dot_l) glyph(BIG, BIG_BITS, BIG_DOT, 1 + pgm_read_byte(&WORD_DOT[l]), y + TOP + ROLL[dot] / 4);
@@ -113,11 +130,11 @@ static void title(uint8_t l, int8_t y) {
 // note slides in from the left edge on the baseline (a second one above it) and back out when things
 // are normal again; nothing is said while they are.
 enum { NONE = 255 };  // the NOTE_* names come from export.py, with the notes themselves
-static uint8_t note[3], seen[3];  // per kind (caps, SOCD, AC/SC): its note, and 0 (gone) .. 6 (in place)
+static uint8_t note[3], seen[3];  // per kind (caps, SOCD, AC/SC): its note, and 0 (gone) .. STEPS (in place)
 static bool tick(void) {  // true while the full stop or a note is moving
   bool moved = false;
   if (st.lock) dot_l = st.lock;
-  if (st.lock ? dot < 6 : dot > 0) dot += st.lock ? 1 : -1, moved = true;
+  if (st.lock ? dot < STEPS : dot > 0) dot += st.lock ? 1 : -1, moved = true;
   bool game = st.base == TAP || st.base == WOW;
   uint8_t odd = (st.ac == game) | (st.sc == game) << 1;  // bit 0: AC is unusual here, bit 1: SC
   uint8_t now[] = {st.leds & 2 ? NOTE_CAPS_LOCK : st.cw ? NOTE_CAPS_WORD : NONE, st.socd ? NONE : NOTE_SOCD_OFF,
@@ -125,7 +142,7 @@ static bool tick(void) {  // true while the full stop or a note is moving
   for (uint8_t k = 0; k < 3; k++) {
     bool on = now[k] != NONE;
     if (on) note[k] = now[k];  // kept while it slides out
-    if (on ? seen[k] < 6 : seen[k] > 0) seen[k] += on ? 1 : -1, moved = true;
+    if (on ? seen[k] < STEPS : seen[k] > 0) seen[k] += on ? 1 : -1, moved = true;
   }
   return moved;
 }
@@ -169,12 +186,12 @@ bool oled_task_user(void) {
   static uint16_t frame_at, sec_at;
   if (timer_elapsed(frame_at) < FRAME_MS || oled_dirty) return false;
   frame_at = timer_read();
-  static uint8_t lvl;  // full brightness at once; down to dim, an eighth of the way a frame (under a second)
+  static uint8_t lvl;  // full brightness at once; down to dim, a little of the way each frame (under a second)
   static uint16_t still;  // frames since anything new: a name, the full stop, a note
   bool fixed = is_keyboard_left() || (seen[0] | seen[1] | seen[2]);  // text that could burn in is up
   uint8_t want = idle < DIM_MS && (!fixed || still < STILL_FRAMES) ? BRIGHT : DIM;
   if (lvl != want) {
-    oled_set_brightness(lvl = lvl < want ? want : lvl - ((lvl - want + 7) >> 3));  // eases out, lands exactly
+    oled_set_brightness(lvl = lvl < want ? want : lvl - ((lvl - want + (1 << FADE_SHIFT) - 1) >> FADE_SHIFT));  // eases out, lands exactly
     // At the bottom, go past what contrast alone can do: shorter pre-charge, lower VCOMH.
     static bool deep;
     if ((lvl == DIM) != deep) {
@@ -191,11 +208,11 @@ bool oled_task_user(void) {
 
   // A held layer shows once it has been held a moment, so a quick symbol or arrow mid-word leaves the
   // screen alone; typing layers show at once, and so does letting go.
-  static uint8_t L, prev, roll = sizeof ROLL - 1, next, held;
+  static uint8_t L, prev, roll = STEPS, next, held;
   uint8_t now = st.layer < LAYERS ? st.layer : BASE;
   if (now != next) next = now, held = 0; else if (held < HOLD_FRAMES) held++;
   if (now != L && (now < NAV || held == HOLD_FRAMES)) prev = L, L = now, roll = 0;
-  else if (roll < sizeof ROLL - 1) roll++;
+  else if (roll < STEPS) roll++;
   dx = (int8_t[]){0, 1, 0, -1}[(timer_read32() >> 18) & 3];
 
   memset(buf, 0, sizeof buf);
@@ -205,9 +222,9 @@ bool oled_task_user(void) {
     for (uint8_t i = 0; i < 8; i++) sum += typed[i];
     uint8_t n = typed_n < 8 ? typed_n : 8;
     uint16_t want = n ? sum * 12 / n * 16 : 0;  // presses a second -> words a minute (5 presses a word)
-    shown += ((int16_t)(want - shown)) / 4;
+    shown += ((int16_t)(want - shown)) / SPEED_EASE;
   }
-  if (tick() || roll < sizeof ROLL - 1) still = 0;  // anything new: full brightness at once
+  if (tick() || roll < STEPS) still = 0;  // anything new: full brightness at once
   else if (still < STILL_FRAMES) still++;
   draw(L, prev, roll, right);
   // QMK compares every byte and sends only the blocks that changed. ponytail: a second 512-byte frame
