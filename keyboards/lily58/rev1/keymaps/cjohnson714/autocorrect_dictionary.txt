@@ -212,13 +212,3 @@ gaurd -> guard
 :wiil -> will
 :thye: -> they
 :filp -> flip
-:writen -> written
-:hiden -> hidden
-:godess -> goddess
-:wirh -> with
-:futre -> future
-:curent -> current
-:plese -> please
-:familly -> family
-:annd -> and
-:anad: -> and
