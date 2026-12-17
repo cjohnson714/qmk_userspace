@@ -195,3 +195,10 @@ gaurd -> guard
 :theif: -> thief
 :sytem -> system
 :agian -> again
+:familar -> familiar
+:wiht -> with
+:itd: -> it'd
+:whith: -> with
+:strech -> stretch
+:theyve: -> they've
+:intial -> initial
