@@ -35,10 +35,57 @@ def cut(a, pages):  # a raster as columns of `pages` bytes each (LSB on top), tr
     cols = np.nonzero(a.any(0))[0]; x0, x1 = cols[0], cols[-1] + 1
     return x0, x1, [int(sum(int(a[p * 8 + r, x]) << r for r in range(8))) for x in range(x0, x1) for p in range(pages)]
 
-def glyphs(f, top, chars):  # each glyph keeps only the byte-rows it reaches
+# Hand fixes, pixel by pixel, where the 1-bit raster lets the typeface down: a stem that steps in or out
+# a pixel partway, a bowl that bulges on one side, a diagonal that thins for a row, a round letter that
+# isn't. Each is {row: pixels} over the glyph's own ink columns (row 0 is the top of a capital); 'sym'
+# mirrors the glyph's right half onto its left, and ('sym', {...}) mirrors, then fixes rows. A fix never
+# widens a glyph, so it costs no flash.
+FIX = {'BIG': {
+    '0': 'sym',
+    '3': {5: '.###.......###.'},
+    '8': {4: '.###.......###.', 8: '..####...####..', 17: '#####.....#####'},
+    'N': {9: '###..####....###', 14: '###.....####.###', 19: '###........#####'},
+    'a': {6: '....####..####', 12: '###.......####', 13: '###.......####', 14: '###.......####'},
+    'd': {12: '###.......####', 13: '###.......####', 14: '###.......####'},
+    'g': {12: '###.......####', 13: '###.......####', 14: '###.......####'},
+    'b': {11: '###.......####', 12: '###.......####', 13: '###.......####', 14: '###.......####', 15: '###.......####'},
+    'e': {10: '####......####', 11: '###.......####'},
+    'n': {10: '###......####', 11: '###......####'},
+    'u': {15: '###......####', 16: '###......####'},
+    'o': {7: '..##########..'},
+    'v': {12: '...###...###...'},
+    'y': {9: '.####.....####.'},
+    'i': {0: '.##.', 3: '.##.'},
+    'W': 'sym', 'w': ('sym', {12: '..###..###..###..###..', 16: '...###.###..###.###...'}),
+    '.': {16: '.##.', 19: '.##.'}},
+  'SMALL': {
+    'A': {0: '....##....', 1: '...####...', 2: '...####...', 3: '..##..##..', 4: '..##..##..', 5: '.##....##.',
+          6: '.##....##.', 7: '.########.', 8: '.########.', 9: '##......##', 10: '##......##'},
+    'C': {5: '##.......'},
+    'O': {0: '..######..', 1: '.########.', 2: '###....###', 3: '##......##', 4: '##......##', 5: '##......##',
+          6: '##......##', 7: '##......##', 8: '###....###', 9: '.########.', 10: '..######..'},
+    'a': {3: '..###.##'},
+    's': {3: '..####.', 4: '.######', 5: '.##..##', 6: '.####..', 7: '...####', 8: '##...##', 9: '.######', 10: '..####.'},
+    'w': {3: '##...##...##', 4: '##...##...##', 5: '.##.####.##.', 6: '.##.#..#.##.', 7: '.####..####.', 8: '..###..###..',
+          9: '..###..###..', 10: '..###..###..'},
+    'f': {1: '.####', 2: '.##..', 5: '.##..', 6: '.##..', 7: '.##..', 8: '.##..', 9: '.##..', 10: '.##..'}}}
+
+def fix(a, size, c):  # a: the glyph's raster; applies FIX for it in place
+    f = FIX.get(size, {}).get(c)
+    if not f: return
+    cols = np.nonzero(a.any(0))[0]; x0, w = cols[0], cols[-1] + 1 - cols[0]
+    if f == 'sym' or isinstance(f, tuple):  # mirror the right half onto the left, then any row fixes
+        a[:, x0:x0 + w // 2] = a[:, x0 + w - w // 2:x0 + w][:, ::-1]
+        if f == 'sym': return
+        f = f[1]
+    for r, px in f.items():
+        assert len(px) == w, f'fix for {c!r} row {r}: {len(px)} pixels, glyph is {w} wide'
+        a[r, x0:x0 + w] = [p == '#' for p in px]
+
+def glyphs(f, top, chars, size):  # each glyph keeps only the byte-rows it reaches
     bits, tab = [], []
     for c in chars:
-        a = text(f, c, 8, top, 32); pages = max(2, np.nonzero(a.any(1))[0][-1] // 8 + 1)
+        a = text(f, c, 8, top, 32); fix(a, size, c); pages = max(2, np.nonzero(a.any(1))[0][-1] // 8 + 1)
         x0, x1, b = cut(a, pages); tab.append((len(bits), x1 - x0, (x0 - 8) * 4 + pages - 2, round(length(f, c)))); bits += b
     return tab, bits
 
@@ -49,8 +96,8 @@ def runs(f, chars, strings):  # (glyph, pen x) per letter, kerned as set; spaces
 
 bchars = list('0123456789') + sorted(set(''.join(WORDS))) + ['.']  # digits first: number() uses 0-9 as glyphs
 schars = sorted(set(''.join(NOTES)) - {' '})
-btab, bbits = glyphs(BIG, BIG_TOP, bchars)
-stab, sbits = glyphs(SMALL, SMALL_TOP, schars)
+btab, bbits = glyphs(BIG, BIG_TOP, bchars, 'BIG')
+stab, sbits = glyphs(SMALL, SMALL_TOP, schars, 'SMALL')
 wpairs, wat = runs(BIG, bchars, WORDS)
 npairs, nat = runs(SMALL, schars, NOTES)
 wdot = [round(length(BIG, w + '.') - length(BIG, '.')) for w in WORDS]  # the full stop's pen x, kerned

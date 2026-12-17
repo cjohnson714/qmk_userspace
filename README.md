@@ -34,7 +34,7 @@ The left screen shows only the layer name, in large type. A held layer's name sl
 
 The right screen shows your typing speed, plus a short note only when something is out of the ordinary: Caps word, Caps lock, SOCD off, AC off or SC off (Autocorrect, Sentence Case). Games pause both of those, so in a game the note shows when they're on instead.
 
-Both screens use Inter in two sizes, and the text on both sits on the same baseline. The wallpaper is set in Inter too.
+Both screens use Inter in two sizes, and the text on both sits on the same baseline; a few letters are touched up by hand where the 1-bit pixels let the shapes down. The wallpaper is set in Inter too.
 
 While you type, the screens are at full brightness. After 30 seconds idle they fade as dim as the panel goes, and after 5 minutes they go dark. Everything drifts by a pixel every few minutes. A screen also dims after a minute with nothing new on it, even while you're typing, and comes back as soon as something changes, because text held bright for hours would burn in. The right screen stays bright while it shows only your speed.
 
@@ -53,7 +53,7 @@ The RP2040 build adds two things the Pro Micro build leaves out, set in `users/c
 - **Double-tap reset to flash:** the Pro Micro already opens its bootloader on one press. On the RP2040, one press restarts the half, two presses within half a second open the RPI-RP2 drive. Every start waits that half second first, to see whether a second press comes.
 - **Every held key reaches the computer (NKRO):** the Pro Micro sends six at most. QMK falls back to six by itself where a BIOS asks for it.
 
-Both boards end Caps Word after 5 seconds idle as well as on space or punctuation. Screen moves run on the clock: each takes 250 ms, starting fast and slowing gently, lands a pixel past its spot and settles back, and is drawn as often as the screens' bus allows, up to 125 frames a second. A new layer name comes in as a soft wave, left to right, and the screens fade up over about 40 ms when they wake. To get there the keymap's `config.h` runs that bus at 1 MHz on the RP2040 and 800 kHz on the Pro Micro, above the screens' rated 400 kHz. Short wires usually manage it; if a screen shows garbage or freezes, delete those lines to go back to 400 kHz (moves keep their timing, with fewer steps).
+Both boards end Caps Word after 5 seconds idle as well as on space or punctuation. Screen moves run on the clock: each takes 250 ms, starting fast and slowing evenly to an exact stop, the whole name moving as one piece, and is drawn as often as the screens' bus allows, up to 125 frames a second. The screens fade up over about 150 ms when they wake. To get there the keymap's `config.h` runs that bus at 1 MHz on the RP2040 and 800 kHz on the Pro Micro, above the screens' rated 400 kHz. Short wires usually manage it; if a screen shows garbage or freezes, delete those lines to go back to 400 kHz (moves keep their timing, with fewer steps).
 
 ## Game focus (RP2040 only)
 
