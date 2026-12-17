@@ -10,7 +10,7 @@ A QWERTY Miryoku keymap for the Lily58, with the USB cable plugged into the righ
 | Game | `TAP` | hold a layer thumb, then double-tap T (left-thumb layers) or Y (right-thumb layers) | the whole board, with SOCD on W/S and A/D |
 | WoW | `WOW` | same as Game, but double-tap B or N | Game's keys, with SOCD on E/D and S/F |
 | Navigate | `NAV` | hold Space | arrows, Home/End, PgUp/PgDn, Insert, undo, cut, copy, paste, redo, Caps Word |
-| Window | `MOUSE` | hold Tab | Windows shortcuts (snap, desktops, task view, Alt-Tab, screenshot, clipboard, other monitor, lock, Task Manager, emoji) |
+| Window | `MOUSE` | hold Tab | Windows shortcuts (snap, desktops, task view, Alt-Tab, screenshot, clipboard, other monitor, lock, Task Manager, File Explorer, emoji) |
 | Number | `NUM` | hold Backspace | numbers, under the left hand |
 | Symbol | `SYM` | hold Enter | symbols, under the left hand |
 | Function | `FUN` | hold Delete, or the right outer thumb in a game | F1-F12, PrtSc, ScrLk, Pause, Menu, SOCD on/off |
