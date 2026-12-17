@@ -12,9 +12,12 @@ MAGIC_ENABLE = no
 SPACE_CADET_ENABLE = no
 GRAVE_ESC_ENABLE = no
 
-# RP2040 only: switch to WoW or Game when a game window is in front (game_focus.c). The Pro Micro
-# has no room for it, so its build (no CONVERT_TO) leaves all of this out.
+# RP2040 only, since the Pro Micro has no room: switch to WoW or Game when a game window is in front
+# (game_focus.c), send every held key (NKRO), and draw the screens at twice the frame rate (keymap.c).
+# The Pro Micro build (no CONVERT_TO) leaves all of this out.
 ifneq ($(strip $(CONVERT_TO)),)
+    NKRO_ENABLE = yes
+    OPT_DEFS += -DSMOOTH_SCREENS
     RAW_ENABLE = yes
     OPT_DEFS += -DGAME_FOCUS_ENABLE
     VPATH += $(USER_PATH)/../../modules/dabstractor/qmk_notifier

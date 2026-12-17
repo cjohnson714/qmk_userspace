@@ -12,6 +12,7 @@
 //   shown NAME                   save what the panel shows (only blocks sent as dirty) as NAME.bin
 //   (env SIM_STALE=1: at exit, count the frames where the panel lagged the picture)
 //   (env SIM_BUS=N: send at most N blocks per 10 ms, lowest first, like a slow I2C bus; default 16)
+//   (env SIM_STEP=MS: the time step, default 10; build with -DSMOOTH_SCREENS for the RP2040's screens)
 //   rec NAME COUNT STEP          save COUNT frames, STEP ms apart, as NAME_000.bin ...
 #include "keymap.c"
 
@@ -33,14 +34,16 @@ static void push_status(void) {  // what the right half sends the left one
 }
 
 static void run(uint32_t ms) {
-  for (uint32_t t = 0; t < ms; t += 10) {
-    sim_now += 10, sim_idle += 10;
+  static int bus = -1, step, credit;  // bus: blocks sent per 10 ms; QMK sends one a main loop, lowest first
+  if (bus < 0) bus = getenv("SIM_BUS") ? atoi(getenv("SIM_BUS")) : 16, step = getenv("SIM_STEP") ? atoi(getenv("SIM_STEP")) : 10;
+  for (uint32_t t = 0; t < ms; t += step) {
+    sim_now += step, sim_idle += step;
     if (sim_master) housekeeping_task_user(); else push_status();
     oled_task_user();
-    static int bus = -1;  // blocks the bus sends per 10 ms; QMK sends one a main loop, lowest first
-    if (bus < 0) bus = getenv("SIM_BUS") ? atoi(getenv("SIM_BUS")) : 16;
-    for (uint8_t b = 0, n = 0; b < 16 && n < bus; b++)
-      if (oled_dirty >> b & 1) memcpy(sim_shown + b * 32, sim_buf + b * 32, 32), oled_dirty &= ~(1u << b), n++;
+    credit += bus * step;
+    for (uint8_t b = 0; b < 16 && credit >= 10; b++)
+      if (oled_dirty >> b & 1) memcpy(sim_shown + b * 32, sim_buf + b * 32, 32), oled_dirty &= ~(1u << b), credit -= 10;
+    if (!oled_dirty) credit = 0;  // an idle bus saves nothing up
     sim_frames++, sim_stale += memcmp(sim_shown, sim_buf, 512) != 0;  // frames where the panel lags the picture
   }
 }

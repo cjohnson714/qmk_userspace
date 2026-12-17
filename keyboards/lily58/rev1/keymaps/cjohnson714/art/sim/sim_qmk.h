@@ -63,3 +63,4 @@ static void oled_on(void) { sim_off = false; }
 static void oled_off(void) { sim_off = true; }
 static void oled_set_brightness(uint8_t b) { sim_brightness = b; }
 static int i2c_transmit(uint8_t a, const uint8_t *d, uint16_t n, uint16_t t) { return (void)a, (void)d, (void)n, (void)t, 0; }
+static int i2c_transmit_P(uint8_t a, const uint8_t *d, uint16_t n, uint16_t t) { return i2c_transmit(a, d, n, t); }

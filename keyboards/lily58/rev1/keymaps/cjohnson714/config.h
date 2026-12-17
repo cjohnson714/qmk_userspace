@@ -9,6 +9,13 @@
 // Flash both halves with this: the right half leads, the left one follows.
 #define MASTER_RIGHT
 
+#ifndef __AVR__
+// RP2040: double-tap a half's reset switch to flash it (it shows up as a drive, RPI-RP2: drop the .uf2
+// on it). One press only restarts it. Without this, flashing needs the BOOT button on the controller.
+#define RP2040_BOOTLOADER_DOUBLE_TAP_RESET
+#define RP2040_BOOTLOADER_DOUBLE_TAP_RESET_TIMEOUT 500U  // ms between the two presses (QMK's 200 is tight)
+#endif
+
 // The left screen shows status; the right half sends it in one small message (keymap.c).
 #define SPLIT_TRANSACTION_IDS_USER USER_SYNC_TOGGLES
 

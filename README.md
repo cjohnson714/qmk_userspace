@@ -1,6 +1,6 @@
 # Lily58 Miryoku (cjohnson714)
 
-A QWERTY Miryoku keymap for the Lily58, with the USB cable plugged into the right half. There's no flash key, so flash each half by pressing its reset switch.
+A QWERTY Miryoku keymap for the Lily58, with the USB cable plugged into the right half. There's no flash key, so flash each half by pressing its reset switch. On an RP2040, double-tap the reset switch instead: the half shows up as a drive called RPI-RP2, and you drop the `.uf2` on it.
 
 ## Layers
 
@@ -45,6 +45,15 @@ The type lives in `keyboards/lily58/rev1/keymaps/cjohnson714/art/`. Run `export.
 The Pro Micro holds 28,672 bytes, and whatever the code leaves free goes to autocorrect words (`art/README.md` keeps the count). QMK grows a little with each release, so one day the daily build will say the firmware is too large. When that happens, delete a few words from the bottom of `keyboards/lily58/rev1/keymaps/cjohnson714/autocorrect_dictionary.txt` (the whole list is ordered most useful first), then run `qmk generate-autocorrect-data` on that file with `-o` pointing at `autocorrect_data_promicro.h` next to it. An RP2040 build uses the long list in `autocorrect_dictionary_rp2040.txt` (regenerate it into `autocorrect_data_rp2040.h` the same way).
 
 Nothing here uses mouse keys, media keys, key overrides, Auto Shift, console or command, and QMK leaves those off. Magic, space cadet and grave escape aren't used either, but QMK turns them on, so `users/cjohnson714/rules.mk` turns them off.
+
+## RP2040 extras
+
+The RP2040 build adds four things the Pro Micro has no room for, set in `users/cjohnson714/rules.mk` and `config.h` and in the keymap's `config.h`:
+
+- **Double-tap reset to flash:** one press restarts the half, two presses within half a second open the RPI-RP2 drive. Every start waits that half second first, to see whether a second press comes.
+- **Every held key reaches the computer (NKRO):** the Pro Micro sends six at most. QMK falls back to six by itself where a BIOS asks for it.
+- **Caps Word ends after 5 seconds idle:** as well as on space or punctuation, which is all the Pro Micro does.
+- **Smoother screens:** about 62 frames a second instead of 33. Every move takes the same time on the same curve, only drawn in finer steps.
 
 ## Game focus (RP2040 only)
 
