@@ -25,7 +25,7 @@ extern uint8_t locked_layer;  // in manna-harbour_miryoku.c: the held layer kept
 #define OFF_MS 300000       // dark after 5 min idle
 // A screen dims after a minute with nothing new, even while typing: text held bright for hours burns
 // into the panel. With no notes the right screen stays bright, since its number keeps changing.
-// SMOOTH_SCREENS (RP2040, users/cjohnson714/rules.mk): twice the frames, every move the same length
+// SMOOTH_SCREENS (users/cjohnson714/rules.mk, both boards; leave it out for the old 33 fps): twice the frames, every move the same length
 // and on the same curve, only drawn in finer steps. A full frame takes the panel's bus about 13 ms.
 #ifdef SMOOTH_SCREENS
 #define FRAME_MS 16         // at most 62 fps
