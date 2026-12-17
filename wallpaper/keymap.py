@@ -18,7 +18,7 @@ SPECIAL = {
     'U_RDO': 'Redo', 'U_PST': 'Paste', 'U_CPY': 'Copy', 'U_CUT': 'Cut', 'U_UND': 'Undo',
     'G(KC_TAB)': 'Tasks', 'C(G(KC_LEFT))': ('Desk', '←'), 'C(G(KC_RGHT))': ('Desk', '→'), 'S(G(KC_S))': 'Snip', 'G(KC_V)': 'Clip',
     'G(KC_LEFT)': ('←', 'snap'), 'G(KC_DOWN)': ('↓', 'min'), 'G(KC_UP)': ('↑', 'max'), 'G(KC_RGHT)': ('→', 'snap'), 'G(KC_D)': ('Show', 'desk'),
-    'U_ALT_TAB': ('Alt', 'Tab'), 'U_ALT_STAB': ('Alt', '⇧Tab'), 'G(KC_L)': ('Lock', 'PC'), 'C(S(KC_ESC))': ('Task', 'Mgr'),
+    'U_ALT_TAB': ('Alt', 'Tab'), 'U_ALT_STAB': ('Alt', '⇧Tab'), 'G(KC_L)': ('Lock', 'PC'), 'C(S(KC_ESC))': ('Task', 'Mgr'), 'G(KC_E)': ('File', 'Explorer'),
     'S(G(KC_LEFT))': ('←', 'monitor'), 'S(G(KC_RGHT))': ('→', 'monitor'), 'G(KC_DOT)': 'Emoji',
     'U_SOCD': ('SOCD', 'on/off', 'feat'),
     'SELLINE': ('Select', 'line', 'mauve'),

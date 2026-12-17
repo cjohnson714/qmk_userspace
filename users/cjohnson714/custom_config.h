@@ -37,11 +37,11 @@ KC_LGUI, KC_LALT, KC_LCTL, KC_LSFT, U_DT_LOCK, KC_LEFT, KC_DOWN, KC_UP, KC_RGHT,
 KC_ALGR, AC_TOGG, SENTENCE_CASE_TOGGLE, U_NA, U_DT_WOW, KC_HOME, KC_PGDN, KC_PGUP, KC_END, KC_INS, \
 U_NP, U_NP, U_NA, U_NA, U_NA, KC_ENT, KC_BSPC, KC_DEL, U_NP, U_NP
 // Window layer (hold Tab; was Mouse): Windows snap, desktops, task view, screenshots, move to other monitor,
-// Task Manager and emoji picker.
+// Task Manager, File Explorer and emoji picker.
 #define MIRYOKU_LAYER_MOUSE \
 C(KC_A), SELWBAK, SELWORD, SELLINE, U_DT_TAP, G(KC_TAB), C(G(KC_LEFT)), C(G(KC_RGHT)), S(G(KC_S)), G(KC_V), \
 KC_LGUI, KC_LALT, KC_LCTL, KC_LSFT, U_DT_LOCK, G(KC_LEFT), G(KC_DOWN), G(KC_UP), G(KC_RGHT), G(KC_D), \
-KC_ALGR, AC_TOGG, SENTENCE_CASE_TOGGLE, U_NA, U_DT_WOW, U_ALT_TAB, U_ALT_STAB, G(KC_L), C(S(KC_ESC)), U_NA, \
+KC_ALGR, AC_TOGG, SENTENCE_CASE_TOGGLE, U_NA, U_DT_WOW, U_ALT_TAB, U_ALT_STAB, G(KC_L), C(S(KC_ESC)), G(KC_E), \
 U_NP, U_NP, U_NA, U_NA, U_NA, S(G(KC_LEFT)), S(G(KC_RGHT)), G(KC_DOT), U_NP, U_NP
 
 #define MIRYOKU_LAYER_NUM \
