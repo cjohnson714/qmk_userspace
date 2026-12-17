@@ -16,7 +16,7 @@ compile_commands.json
 .clangd/
 .cache/
 
-# Personal text the Macro layer types (see users/cjohnson714/secrets.example.h)
+# Old personal file from the removed email key: never commit it
 users/cjohnson714/secrets.h
 
 # The wallpaper's rendered output

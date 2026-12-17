@@ -227,3 +227,11 @@ reccomend -> recommend
 :becouse -> because
 :eventhough -> even though
 :offical -> official
+:litle -> little
+:similiar -> similar
+:dissapointed -> disappointed
+:wirh -> with
+:havnt -> haven't
+:foward -> forward
+:anad: -> and
+:bussiness -> business
