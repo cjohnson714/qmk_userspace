@@ -38,17 +38,6 @@ static bool alt_tab_held = false;
 static uint16_t alt_tab_timer;
 
 void keymap_on_press(void);  // in keymap.c: counts presses for the typing speed
-// Your email, for the Window layer. It lives in secrets.h, which git ignores (see secrets.example.h).
-#if __has_include("secrets.h")
-#    include "secrets.h"
-#endif
-#ifndef SECRET_EMAIL
-#    define SECRET_EMAIL "@gmail.com"  // no secrets.h (the GitHub build): just the domain
-#endif
-#ifndef SECRET_EMAIL_ALT  // Shift + the email key; empty means Shift types SECRET_EMAIL too
-#    define SECRET_EMAIL_ALT ""
-#endif
-
 // Double-tap keys: the same key twice within this many ms. They replace Miryoku's tap dances,
 // which cost about 1 KB more for the same thing.
 #define DOUBLE_TAP_MS 300
@@ -115,16 +104,6 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
     }
     if (keycode == AC_TOGG && in_game) {  // in a game, for chat only: QMK's own toggle would also save it as your setting
         if (record->event.pressed) keymap_config.autocorrect_enable ^= 1;
-        return false;
-    }
-    if (keycode == U_EMAIL) {
-        if (record->event.pressed) {
-            const uint8_t mods = get_mods();
-            del_mods(MOD_MASK_SHIFT);  // the address goes out as written, not in capitals
-            if ((mods & MOD_MASK_SHIFT) && sizeof(SECRET_EMAIL_ALT) > 1) SEND_STRING(SECRET_EMAIL_ALT);
-            else SEND_STRING(SECRET_EMAIL);
-            set_mods(mods);
-        }
         return false;
     }
     if ((keycode == U_ALT_TAB || keycode == U_ALT_STAB) && record->event.pressed) {

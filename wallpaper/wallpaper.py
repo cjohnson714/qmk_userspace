@@ -167,7 +167,6 @@ TYPING = [('Caps Word', ['Space', '+', ("'", 'mauve'), '· add Shift for Caps Lo
 MACROS = [('Left thumbs', ['hold', 'Space', 'or', 'Tab', '+ 2×', ('T', 'green'), 'Game ·', ('G', 'green'), 'Lock ·', ('B', 'green'), 'WoW']),
           ('Right thumbs', ['hold', 'Enter', '/', 'Bksp', '/', 'Del', '+ 2×', ('Y', 'green'), 'Game ·', ('H', 'green'), 'Lock ·', ('N', 'green'), 'WoW']),
           ('Flash', ['press the reset switch on the half you are flashing']),
-          ('Email', ['hold', 'Tab', '+', ('/', 'teal'), 'types your email']),
           ('Game exit', ['2× the right outer thumb', ('Base', 'green'), '· or hold it for Function:', '\n',
                          ('M', 'mauve'), 'SOCD', (',', 'mauve'), 'Sent. Case', ('.', 'mauve'), 'Autocorrect']),
           ('Automatic', ['Games pause Autocorrect and Sentence Case, then restore them.', '\n',

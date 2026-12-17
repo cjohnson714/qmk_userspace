@@ -9,9 +9,8 @@
 // U_DT_*: double-tap keys (hold a layer thumb, double-tap). TAP and WOW switch the typing layer; LOCK
 // keeps the held layer on after its thumb lets go (double-tap again to drop it). BASE is only the game
 // thumb's double-tap now: Navigate, Window, Number and Symbol are only reached from Base anyway. Flashing uses
-// the reset switch on each half, so its old double-tap key is Select all (C(KC_A)). U_EMAIL types
-// SECRET_EMAIL (see secrets.example.h).
-enum custom_keycodes { U_ALT_TAB = SAFE_RANGE, U_ALT_STAB, U_DT_BASE, U_DT_TAP, U_DT_WOW, U_DT_LOCK, U_EMAIL, U_GAME_FN, U_SOCD };
+// the reset switch on each half, so its old double-tap key is Select all (C(KC_A)).
+enum custom_keycodes { U_ALT_TAB = SAFE_RANGE, U_ALT_STAB, U_DT_BASE, U_DT_TAP, U_DT_WOW, U_DT_LOCK, U_GAME_FN, U_SOCD };
 
 // The layers, bottom to top (README.md, Layers, says what each one is). Game and WoW sit below every held
 // layer: a default layer numbered above Fun would hide it. WoW is Game's keys with its own SOCD keys and

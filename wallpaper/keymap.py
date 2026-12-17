@@ -20,7 +20,7 @@ SPECIAL = {
     'G(KC_LEFT)': ('←', 'snap'), 'G(KC_DOWN)': ('↓', 'min'), 'G(KC_UP)': ('↑', 'max'), 'G(KC_RGHT)': ('→', 'snap'), 'G(KC_D)': ('Show', 'desk'),
     'U_ALT_TAB': ('Alt', 'Tab'), 'U_ALT_STAB': ('Alt', '⇧Tab'), 'G(KC_L)': ('Lock', 'PC'), 'C(S(KC_ESC))': ('Task', 'Mgr'),
     'S(G(KC_LEFT))': ('←', 'monitor'), 'S(G(KC_RGHT))': ('→', 'monitor'), 'G(KC_DOT)': 'Emoji',
-    'U_EMAIL': ('Email', 'types', 'teal'), 'U_SOCD': ('SOCD', 'on/off', 'feat'),
+    'U_SOCD': ('SOCD', 'on/off', 'feat'),
     'SELLINE': ('Select', 'line', 'mauve'),
     'C(KC_A)': ('Select', 'all', 'mauve'),       # was the flash key: each half's reset switch flashes it now
     'U_DT_TAP': ('Game', '2× tap', 'dt'), 'U_DT_LOCK': ('Lock', '2× tap', 'dt'), 'U_DT_WOW': ('WoW', '2× tap', 'dt'),

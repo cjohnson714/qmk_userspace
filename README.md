@@ -10,7 +10,7 @@ A QWERTY Miryoku keymap for the Lily58, with the USB cable plugged into the righ
 | Game | `TAP` | hold a layer thumb, then double-tap T (left-thumb layers) or Y (right-thumb layers) | the whole board, with SOCD on W/S and A/D |
 | WoW | `WOW` | same as Game, but double-tap B or N | Game's keys, with SOCD on E/D and S/F |
 | Navigate | `NAV` | hold Space | arrows, Home/End, PgUp/PgDn, Insert, undo, cut, copy, paste, redo, Caps Word |
-| Window | `MOUSE` | hold Tab | Windows shortcuts (snap, desktops, task view, Alt-Tab, screenshot, clipboard, other monitor, lock, Task Manager, emoji) and your email |
+| Window | `MOUSE` | hold Tab | Windows shortcuts (snap, desktops, task view, Alt-Tab, screenshot, clipboard, other monitor, lock, Task Manager, emoji) |
 | Number | `NUM` | hold Backspace | numbers, under the left hand |
 | Symbol | `SYM` | hold Enter | symbols, under the left hand |
 | Function | `FUN` | hold Delete, or the right outer thumb in a game | F1-F12, PrtSc, ScrLk, Pause, Menu, SOCD on/off |
@@ -42,12 +42,12 @@ The type lives in `keyboards/lily58/rev1/keymaps/cjohnson714/art/`. Run `export.
 
 ## Firmware size
 
-The Pro Micro holds 28,672 bytes, and whatever the code leaves free goes to autocorrect words (`art/README.md` keeps the count). QMK grows a little with each release, so one day the daily build will say the firmware is too large. When that happens, delete a few words from the bottom of `keyboards/lily58/rev1/keymaps/cjohnson714/autocorrect_dictionary.txt` (its last section is ordered most useful first), then run `qmk generate-autocorrect-data` on that file with `-o` pointing at `autocorrect_data_promicro.h` next to it. A local build with full email addresses in `secrets.h` is fuller than the GitHub one, so it runs out first. An RP2040 build uses the long list in `autocorrect_dictionary_rp2040.txt` (regenerate it into `autocorrect_data_rp2040.h` the same way).
+The Pro Micro holds 28,672 bytes, and whatever the code leaves free goes to autocorrect words (`art/README.md` keeps the count). QMK grows a little with each release, so one day the daily build will say the firmware is too large. When that happens, delete a few words from the bottom of `keyboards/lily58/rev1/keymaps/cjohnson714/autocorrect_dictionary.txt` (its last section is ordered most useful first), then run `qmk generate-autocorrect-data` on that file with `-o` pointing at `autocorrect_data_promicro.h` next to it. An RP2040 build uses the long list in `autocorrect_dictionary_rp2040.txt` (regenerate it into `autocorrect_data_rp2040.h` the same way).
 
 Nothing here uses mouse keys, media keys, key overrides, Auto Shift, console or command, and QMK leaves those off. Magic, space cadet and grave escape aren't used either, but QMK turns them on, so `users/cjohnson714/rules.mk` turns them off.
 
 ## Build
 
-GitHub Actions builds against the newest QMK on every push and once a day. It only makes a release when the firmware changes, so flash whenever a new one shows up. Releases hold no email address: the email key types just `@gmail.com` there.
+GitHub Actions builds against the newest QMK on every push and once a day. It only makes a release when the firmware changes, so flash whenever a new one shows up.
 
-To build locally with your full addresses, put them in `users/cjohnson714/secrets.h` (see `secrets.example.h`), run `qmk config user.overlay_dir="$(realpath .)"` in this folder, then run `qmk compile -kb lily58/rev1 -km cjohnson714`.
+To build locally, run `qmk config user.overlay_dir="$(realpath .)"` in this folder, then run `qmk compile -kb lily58/rev1 -km cjohnson714`.
