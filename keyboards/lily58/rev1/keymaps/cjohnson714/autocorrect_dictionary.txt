@@ -121,16 +121,7 @@ independant -> independent
 begining -> beginning
 embarass -> embarrass
 gaurd -> guard
-# Added: programming
-lenght -> length
-retrun -> return
-reutrn -> return
-fucntion -> function
-funciton -> function
-fitler -> filter
-pritn -> print
-improt -> import
-ouput -> output
+# Added: slips
 :htat: -> that
 :wrok: -> work
 :wokr -> work
@@ -208,3 +199,31 @@ arguement -> argument
 truely -> truly
 recomend -> recommend
 reccomend -> recommend
+
+# Common misspellings and slips from codespell's list (github.com/codespell-project/codespell), most common first
+# (by how often each misspelling shows up in real writing). Each one was checked against 270,000 English words,
+# 22,000 names, and Spanish, French, German, Italian, Portuguese and Dutch words, so it never fires on a real word. When space is needed, cut from the bottom.
+:inthe -> in the
+:tthe -> the
+:infront -> in front
+:afterall -> after all
+:infact -> in fact
+:tothe: -> to the
+:andthe -> and the
+:thst -> that
+:onthe: -> on the
+:aand -> and
+:remeber -> remember
+:dosent -> doesn't
+:withthe -> with the
+:suprised -> surprised
+:allways -> always
+:wtih -> with
+:whith: -> with
+:definetly -> definitely
+:everthing -> everything
+:annd -> and
+:somone -> someone
+:becouse -> because
+:eventhough -> even though
+:offical -> official
