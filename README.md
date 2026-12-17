@@ -46,8 +46,28 @@ The Pro Micro holds 28,672 bytes, and whatever the code leaves free goes to auto
 
 Nothing here uses mouse keys, media keys, key overrides, Auto Shift, console or command, and QMK leaves those off. Magic, space cadet and grave escape aren't used either, but QMK turns them on, so `users/cjohnson714/rules.mk` turns them off.
 
+## Game focus (RP2040 only)
+
+On the RP2040 build, the board switches to WoW when World of Warcraft comes to the front, to Game when another WASD game does, and back to Base when you leave. It waits until no key or modifier is held (so Alt+Tab finishes first), waits 300 ms before going back to Base so a popup doesn't flip it, and only undoes a switch it made itself: a layer you picked by hand stays put. The Pro Micro build leaves all of this out, because it has no room.
+
+It needs [QMKonnect](https://github.com/dabstractor/qmkonnect) running on the PC. QMKonnect reads which window is in front and tells the board through Raw HID. The board side is the `qmk_notifier` module, copied into `modules/dabstractor/qmk_notifier/` (see `PINNED.md` there).
+
+The games live in QMKonnect's `rules.toml` (the **Edit rules** tray item opens it), so adding one needs no reflash. The board offers two switches, `wow` and `game`:
+
+```toml
+[[rule]]
+match = ["*", "World of Warcraft"]   # [window class, window title]
+enable = ["wow"]
+
+[[rule]]
+match = ["*", "Some Other Game"]
+enable = ["game"]
+```
+
+Run `qmkonnect -v` and click into the game to see its real window class and title, then copy them into the rule. Check the file with `qmkonnect --validate-rules`.
+
 ## Build
 
 GitHub Actions builds against the newest QMK on every push and once a day. It only makes a release when the firmware changes, so flash whenever a new one shows up.
 
-To build locally, run `qmk config user.overlay_dir="$(realpath .)"` in this folder, then run `qmk compile -kb lily58/rev1 -km cjohnson714`.
+To build locally, run `qmk config user.overlay_dir="$(realpath .)"` in this folder, then run `qmk compile -kb lily58/rev1 -km cjohnson714`. Add `-e CONVERT_TO=rp2040_ce` for the RP2040 `.uf2`.

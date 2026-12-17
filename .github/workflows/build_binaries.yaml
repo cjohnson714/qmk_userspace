@@ -41,7 +41,7 @@ jobs:
       - name: Install the AVR toolchain and QMK CLI
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q gcc-avr avr-libc binutils-avr
+          sudo apt-get install -y -q gcc-avr avr-libc binutils-avr gcc-arm-none-eabi binutils-arm-none-eabi libnewlib-arm-none-eabi
           python3 -m pip install --user --break-system-packages -q qmk -r qmk_firmware/requirements.txt
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
@@ -50,22 +50,30 @@ jobs:
           qmk config user.qmk_home="$GITHUB_WORKSPACE/qmk_firmware" user.overlay_dir="$GITHUB_WORKSPACE/userspace"
           cd userspace
           qmk compile -kb "$KEYBOARD" -km "$KEYMAP" -e SKIP_VERSION=yes
+          # The RP2040 version (.uf2): long autocorrect list, plus switching layers when a game is in front
+          qmk compile -kb "$KEYBOARD" -km "$KEYMAP" -e SKIP_VERSION=yes -e CONVERT_TO=rp2040_ce
 
       - name: Release if the firmware changed
         working-directory: userspace
         run: |
           HEX="$(echo "$KEYBOARD" | tr / _)_${KEYMAP}.hex"
+          UF2="$(echo "$KEYBOARD" | tr / _)_${KEYMAP}_rp2040_ce.uf2"
           NEW=$(sha256sum "$HEX" | cut -d' ' -f1)
+          NEW_UF2=$(sha256sum "$UF2" | cut -d' ' -f1)
           QMK=$(git -C ../qmk_firmware rev-parse HEAD)
           LAST=$(gh release view --repo "$GITHUB_REPOSITORY" --json body -q .body 2>/dev/null || true)
           OLD=$(printf '%s\n' "$LAST" | sed -n 's/^firmware sha256: //p')
+          OLD_UF2=$(printf '%s\n' "$LAST" | sed -n 's/^rp2040 sha256: //p')
           OLD_QMK=$(printf '%s\n' "$LAST" | sed -n 's/^qmk: //p')
-          if [ "$NEW" = "$OLD" ] && [ "$GITHUB_EVENT_NAME" != workflow_dispatch ]; then
+          CHANGED=""
+          [ "$NEW" != "$OLD" ] && CHANGED="Pro Micro"
+          [ "$NEW_UF2" != "$OLD_UF2" ] && CHANGED="${CHANGED:+$CHANGED and }RP2040"
+          if [ -z "$CHANGED" ] && [ "$GITHUB_EVENT_NAME" != workflow_dispatch ]; then
             echo "Firmware is identical to the last release. Nothing to flash."
             exit 0
           fi
           {
-            echo "Flash this on both halves."
+            echo "Changed: ${CHANGED:-nothing}. Flash both halves: the .hex on Pro Micros, the .uf2 on RP2040s."
             echo
             case "$GITHUB_EVENT_NAME" in
               schedule) echo "Why: a QMK update changed your compiled firmware." ;;
@@ -79,6 +87,7 @@ jobs:
             echo
             echo "qmk: $QMK"
             echo "firmware sha256: $NEW"
+            echo "rp2040 sha256: $NEW_UF2"
           } > notes.md
-          gh release create "fw-$(date -u +%Y%m%d-%H%M)-${QMK:0:7}" "$HEX" \
+          gh release create "fw-$(date -u +%Y%m%d-%H%M)-${QMK:0:7}" "$HEX" "$UF2" \
             --repo "$GITHUB_REPOSITORY" --title "Firmware $(date -u +%F)" --notes-file notes.md

@@ -43,8 +43,15 @@ void keymap_on_press(void) {  // called from process_record_user
   if (now_keys < 255) now_keys++;
 }
 
+#ifdef GAME_FOCUS_ENABLE
+void game_focus_task(void);  // users/cjohnson714/game_focus.c, RP2040 only
+#endif
+
 void housekeeping_task_user(void) {
   if (!is_keyboard_master()) return;
+#ifdef GAME_FOCUS_ENABLE
+  game_focus_task();
+#endif
   static status_t sent;
   static uint16_t last;
   status_t now = {get_highest_layer(layer_state | default_layer_state), get_highest_layer(default_layer_state), host_keyboard_led_state().raw,
