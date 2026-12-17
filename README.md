@@ -42,7 +42,7 @@ The type lives in `keyboards/lily58/rev1/keymaps/cjohnson714/art/`. Run `export.
 
 ## Firmware size
 
-The Pro Micro holds 28,672 bytes, and whatever the code leaves free goes to autocorrect words (`art/README.md` keeps the count). QMK grows a little with each release, so one day the daily build will say the firmware is too large. When that happens, delete a few words from the bottom of `keyboards/lily58/rev1/keymaps/cjohnson714/autocorrect_dictionary.txt` (its last section is ordered most useful first), then run `qmk generate-autocorrect-data` on that file with `-o` pointing at `autocorrect_data.h` next to it.
+The Pro Micro holds 28,672 bytes, and whatever the code leaves free goes to autocorrect words (`art/README.md` keeps the count). QMK grows a little with each release, so one day the daily build will say the firmware is too large. When that happens, delete a few words from the bottom of `keyboards/lily58/rev1/keymaps/cjohnson714/autocorrect_dictionary.txt` (its last section is ordered most useful first), then run `qmk generate-autocorrect-data` on that file with `-o` pointing at `autocorrect_data_promicro.h` next to it. A local build with full email addresses in `secrets.h` is fuller than the GitHub one, so it runs out first. An RP2040 build uses the long list in `autocorrect_dictionary_rp2040.txt` (regenerate it into `autocorrect_data_rp2040.h` the same way).
 
 Nothing here uses mouse keys, media keys, key overrides, Auto Shift, console or command, and QMK leaves those off. Magic, space cadet and grave escape aren't used either, but QMK turns them on, so `users/cjohnson714/rules.mk` turns them off.
 
