@@ -24,12 +24,8 @@
 
 #include <string.h>
 
-#if defined(NO_ACTION_ONESHOT)
-// One-shot keys must be enabled for Sentence Case. One-shot keys are enabled
-// by default, but are disabled by `#define NO_ACTION_ONESHOT` in config.h. If
-// your config.h includes such a line, please remove it.
-#error "sentence_case: Please enable oneshot."
-#else
+// Local change (cjohnson714): the capital is made with a weak Shift on that one key instead of a one-shot
+// Shift, so this works with `#define NO_ACTION_ONESHOT` (about 0.5 KB less on the Pro Micro).
 
 ASSERT_COMMUNITY_MODULES_MIN_API_VERSION(1, 0, 0);
 
@@ -62,6 +58,7 @@ static uint16_t key_buffer[SENTENCE_CASE_BUFFER_SIZE] = {0};
 static uint8_t state_history[STATE_HISTORY_SIZE];
 static uint16_t suppress_key = KC_NO;
 static uint8_t sentence_state = STATE_INIT;
+static bool shift_added = false;  // a weak Shift is on for the key being capitalized
 
 // Sets the current state to `new_state`.
 static void set_sentence_state(uint8_t new_state) {
@@ -138,6 +135,12 @@ void housekeeping_task_sentence_case(void) {
 #endif  // SENTENCE_CASE_TIMEOUT > 0
 
 bool process_record_sentence_case(uint16_t keycode, keyrecord_t* record) {
+  // The capitalized key has gone out with Shift: drop it before this event's report.
+  if (shift_added) {
+    shift_added = false;
+    del_weak_mods(MOD_BIT(KC_LSFT));
+  }
+
   // Only process press events.
   if (!record->event.pressed) {
     return true;
@@ -220,7 +223,11 @@ bool process_record_sentence_case(uint16_t keycode, keyrecord_t* record) {
     return true;
   }
 
-  const uint8_t mods = get_mods() | get_weak_mods() | get_oneshot_mods();
+  const uint8_t mods = get_mods() | get_weak_mods()
+#ifndef NO_ACTION_ONESHOT
+                       | get_oneshot_mods()
+#endif  // NO_ACTION_ONESHOT
+      ;
   uint8_t new_state = STATE_INIT;
 
   // We search for sentence beginnings using a simple finite state machine. It
@@ -253,7 +260,8 @@ bool process_record_sentence_case(uint16_t keycode, keyrecord_t* record) {
           // This is the start of a sentence.
           if (keycode != suppress_key) {
             suppress_key = keycode;
-            set_oneshot_mods(MOD_BIT(KC_LSFT));  // Shift mod to capitalize.
+            add_weak_mods(MOD_BIT(KC_LSFT));  // Shift this key to capitalize.
+            shift_added = true;
             new_state = STATE_WORD;
           }
           break;
@@ -383,5 +391,3 @@ __attribute__((weak)) char sentence_case_press_user(uint16_t keycode,
 }
 
 __attribute__((weak)) void sentence_case_primed(bool primed) {}
-
-#endif  // NO_ACTION_ONESHOT

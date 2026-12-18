@@ -219,3 +219,31 @@ gaurd -> guard
 :futre -> future
 :curent -> current
 :familly -> family
+:annd -> and
+:anad: -> and
+:curiousity -> curiosity
+:succesfully -> successfully
+:appearence -> appearance
+:possiblity -> possibility
+:suprisingly -> surprisingly
+:oppurtunity -> opportunity
+:seperation -> separation
+:harrassing -> harassing
+:posession -> possession
+:knowlege -> knowledge
+:explaination -> explanation
+:advertisment -> advertisement
+:absolutley -> absolutely
+:apparantly -> apparently
+:backround -> background
+:responsiblity -> responsibility
+:concensus -> consensus
+:afterall -> after all
+:expecially -> especially
+:tommorrow -> tomorrow
+:intersting -> interesting
+:inthe -> in the
+:assesment -> assessment
+:univeristy -> university
+:responsibilty -> responsibility
+:tje: -> the
