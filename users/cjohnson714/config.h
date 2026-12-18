@@ -21,6 +21,9 @@
 // Space savers for the Pro Micro's 28 KB: features this keymap doesn't use.
 #undef LOCKING_SUPPORT_ENABLE      // no mechanically locking Caps Lock switches
 #undef LOCKING_RESYNC_ENABLE
+#ifdef __AVR__
+#define NO_ACTION_ONESHOT          // no one-shot keys in this layout; Sentence Case is patched not to need them
+#endif
 // Caps Word keeps QMK's default: it ends on space or punctuation, or after 5 s without a key.
 
 #ifndef __AVR__
