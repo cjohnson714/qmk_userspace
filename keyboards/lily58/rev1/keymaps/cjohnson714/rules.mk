@@ -9,3 +9,8 @@ DEBOUNCE_TYPE = asym_eager_defer_pk
 ifeq ($(strip $(CONVERT_TO)),)
     EXTRAFLAGS += -fno-move-loop-invariants -mstrict-X
 endif
+ifeq ($(strip $(CONVERT_TO)),)
+    SEND_STRING_ENABLE = no  # keymap.c has a smaller one
+    VPATH += $(QUANTUM_DIR)/send_string
+    CFLAGS += -include $(KEYMAP_PATH)/send_string_stub.h
+endif

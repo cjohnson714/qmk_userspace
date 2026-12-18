@@ -161,6 +161,18 @@ uint16_t get_flow_tap_term(uint16_t keycode, keyrecord_t *record, uint16_t prev_
     return 0;
 }
 
+// Backspace and Delete repeat on tap-then-hold, like a normal key; every other dual-role key switches to its hold
+// at once (QUICK_TAP_TERM 0 in config.h).
+uint16_t get_quick_tap_term(uint16_t keycode, keyrecord_t *record) {
+    switch (keycode) {
+        case LT(U_NUM, KC_BSPC):
+        case LT(U_FUN, KC_DEL):
+            return BSPC_REPEAT_TERM;
+        default:
+            return QUICK_TAP_TERM;
+    }
+}
+
 uint16_t get_tapping_term(uint16_t keycode, keyrecord_t *record) {
     switch (keycode) {
         case LSFT_T(KC_F):

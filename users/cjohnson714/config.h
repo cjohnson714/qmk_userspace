@@ -13,6 +13,10 @@
 
 // Enable rapid switch from tap to hold, disables double tap hold auto-repeat.
 #define QUICK_TAP_TERM 0
+// ...except on the Backspace and Delete thumbs (get_quick_tap_term in manna-harbour_miryoku.c): tap, then hold
+// within this many ms, and the key repeats instead of opening its layer.
+#define QUICK_TAP_TERM_PER_KEY
+#define BSPC_REPEAT_TERM 150
 
 // Space savers for the Pro Micro's 28 KB: features this keymap doesn't use.
 #undef LOCKING_SUPPORT_ENABLE      // no mechanically locking Caps Lock switches
