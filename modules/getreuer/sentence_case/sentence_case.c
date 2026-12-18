@@ -363,13 +363,16 @@ __attribute__((weak)) char sentence_case_press_user(uint16_t keycode,
 
       case KC_DOT:  // . is punctuation, Shift . is a symbol (>)
         return !shifted ? '.' : '#';
-      case KC_1:
+      // Local change (cjohnson714): digits count like letters, so "1. Buy" and "in 2024. Then" get a capital.
+      case KC_1:  // Shift 1 is !, which ends a sentence
+        return shifted ? '.' : 'a';
+      case KC_2 ... KC_0:  // 2 3 4 5 6 7 8 9 0; shifted, they're symbols
+        return shifted ? '#' : 'a';
       case KC_SLSH:
         return shifted ? '.' : '#';
       case KC_EXLM:
       case KC_QUES:
         return '.';
-      case KC_2 ... KC_0:  // 2 3 4 5 6 7 8 9 0
       case KC_AT ... KC_RPRN:  // @ # $ % ^ & * ( )
       case KC_MINS ... KC_SCLN:  // - = [ ] backslash ;
       case KC_UNDS ... KC_COLN:  // _ + { } | :
