@@ -233,3 +233,22 @@ bool oled_task_user(void) {
 
 // Chordal Hold: which hand a key is on. The left half's matrix rows come first.
 char chordal_hold_handedness(keypos_t key) { return key.row < MATRIX_ROWS / 2 ? 'L' : 'R'; }
+
+#if defined(__AVR__) && !defined(SEND_STRING_ENABLE)
+// A small stand-in for QMK's Send String (about 0.3 KB less): it types only what this keymap sends,
+// autocorrect's fixes (a-z, I, ' and space) and Select Word's key taps.
+void send_string_with_delay_P(const char *s, uint8_t interval) {
+  for (uint8_t c; (c = pgm_read_byte(s++));) {
+    if (c == SS_QMK_PREFIX) {  // then a tap, press or release code, then the keycode
+      uint8_t code = pgm_read_byte(s++), k = pgm_read_byte(s++);
+      if (code == SS_TAP_CODE) tap_code(k);
+      else if (code == SS_DOWN_CODE) register_code(k);
+      else unregister_code(k);
+    } else if (c == ' ') tap_code(KC_SPC);
+    else if (c == '\'') tap_code(KC_QUOT);
+    else if (c < 'a') tap_code16(S(KC_A + c - 'A'));
+    else tap_code(KC_A + c - 'a');
+  }
+}
+void send_string_P(const char *s) { send_string_with_delay_P(s, 0); }
+#endif
