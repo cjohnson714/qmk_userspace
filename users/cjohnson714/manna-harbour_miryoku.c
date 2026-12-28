@@ -94,6 +94,7 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
             if (l) layer_off(l);
             return false;
         }
+        if (locked_layer) { const uint8_t l = locked_layer; locked_layer = 0; layer_off(l); }  // as game_focus.c does
         default_layer_set((layer_state_t)1 << (keycode == U_DT_BASE ? U_BASE : keycode == U_DT_TAP ? U_TAP : U_WOW));
         return false;
     }

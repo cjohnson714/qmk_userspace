@@ -61,24 +61,8 @@ static bool process_opposing_pair(
         update_key(state->keys[opposing], !state->held[i]);
         break;
 
-      case SOCD_CLEANER_NEUTRAL:  // Neutral resolution.
-        // Same logic as SOCD_CLEANER_LAST, but skip default handling so that
-        // the current key has no effect while the opposing key is held.
-        update_key(state->keys[opposing], !state->held[i]);
-        // Send updated report (normally, default handling would do this).
-        send_keyboard_report();
-        return false;  // Skip default handling.
-
-      case SOCD_CLEANER_0_WINS:  // Key 0 wins.
-      case SOCD_CLEANER_1_WINS:  // Key 1 wins.
-        if (opposing == (state->resolution - SOCD_CLEANER_0_WINS)) {
-          // The opposing key is the winner. The current key has no effect.
-          return false;  // Skip default handling.
-        } else {
-          // The current key is the winner. Update logic is same as above.
-          update_key(state->keys[opposing], !state->held[i]);
-        }
-        break;
+      // Local trim: this keymap only uses SOCD_CLEANER_LAST, so the other resolutions are removed.
+      default: break;
     }
   }
   return true;  // Continue default handling to press/release current key.

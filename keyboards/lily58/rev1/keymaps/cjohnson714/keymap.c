@@ -38,7 +38,7 @@ extern uint8_t locked_layer;  // in manna-harbour_miryoku.c: the held layer kept
 // What the right half (USB) sends the left half.
 typedef struct { uint8_t layer, base, leds, taps, lock; bool ac, sc, cw, socd; } status_t;
 static status_t st;
-static void status_recv(uint8_t in_len, const void *in, uint8_t out_len, void *out) { memcpy(&st, in, sizeof(st)); }
+static void status_recv(uint8_t in_len, const void *in, uint8_t out_len, void *out) { if (in_len == sizeof(st)) memcpy(&st, in, sizeof(st)); }
 void keymap_post_init(void) { transaction_register_rpc(USER_SYNC_TOGGLES, status_recv); }
 
 // Typing speed, counted on the right half (it sees every key). Only seconds in which you typed count,
@@ -84,18 +84,21 @@ static void col(uint8_t x, int8_t y, uint8_t b) {  // 8 pixels down from (x, y),
     if ((uint8_t)p < 4) buf[p * 128 + x] |= (uint8_t)v;
 }
 
-static uint8_t glyph(const glyph_t *t, const uint8_t *bits, uint8_t g, uint8_t x, int8_t y) {  // pen at x; returns the advance
-  const uint8_t *s = bits + pgm_read_word(&t[g].at);
+static uint8_t glyph(const glyph_t *t, const uint8_t *idx, uint8_t g, uint8_t x, int8_t y) {  // pen at x; returns the advance
+  for (uint8_t i = 0; i < g; i++) idx += pgm_read_byte(&t[i].w);
   int8_t lp = pgm_read_byte(&t[g].lsb);  // left bearing * 4 + byte-rows - 2
   uint8_t pages = 2 + (lp & 3);
+  const uint8_t *cols = COLS + pgm_read_word(&COLS_AT[pages - 2]);
   x += lp >> 2;
-  for (uint8_t w = pgm_read_byte(&t[g].w); w--; x++)
+  for (uint8_t w = pgm_read_byte(&t[g].w); w--; x++) {
+    const uint8_t *s = cols + pgm_read_byte(idx++) * pages;
     for (uint8_t p = 0; p < pages; p++) col(x, y + 8 * p, pgm_read_byte(s++));
+  }
   return pgm_read_byte(&t[g].adv);
 }
 // A run of type: (glyph, pen x) pairs i to end, set from x, spaced and kerned as the typeface intends.
-static void typeset(const glyph_t *t, const uint8_t *bits, const uint8_t *pairs, uint8_t i, uint8_t end, uint8_t x, int8_t y) {
-  for (; i < end; i++) glyph(t, bits, pgm_read_byte(&pairs[2 * i]), x + pgm_read_byte(&pairs[2 * i + 1]), y);
+static void typeset(const glyph_t *t, const uint8_t *idx, const uint8_t *pairs, uint8_t i, uint8_t end, uint8_t x, int8_t y) {
+  for (; i < end; i++) glyph(t, idx, pgm_read_byte(&pairs[2 * i]), x + pgm_read_byte(&pairs[2 * i + 1]), y);
 }
 
 // One baseline for both screens: BIG capitals centred on the 32 rows, descenders hanging below.
@@ -117,8 +120,8 @@ static __attribute__((noinline)) uint8_t step(uint8_t t, bool in, uint8_t dt) { 
 // The stop rises onto the baseline, and stays with its own name as it goes.
 static uint8_t dot, dot_l;  // 0 (gone) .. MOVE_MS (in place); the layer it belongs to
 static void title(uint8_t l, int8_t y) {
-  typeset(BIG, BIG_BITS, WORD_PAIRS, pgm_read_byte(&WORD_AT[l]), pgm_read_byte(&WORD_AT[l + 1]), 1, y + TOP);
-  if (dot && l == dot_l) glyph(BIG, BIG_BITS, BIG_DOT, 1 + pgm_read_byte(&WORD_DOT[l]), y + TOP + rows(dot) / 4);
+  typeset(BIG, BIG_IDX, WORD_PAIRS, pgm_read_byte(&WORD_AT[l]), pgm_read_byte(&WORD_AT[l + 1]), 1, y + TOP);
+  if (dot && l == dot_l) glyph(BIG, BIG_IDX, BIG_DOT, 1 + pgm_read_byte(&WORD_DOT[l]), y + TOP + rows(dot) / 4);
 }
 
 // Right screen: the speed, and notes only for what is out of the ordinary. AC and SC are normally
@@ -153,12 +156,12 @@ static void draw(uint8_t L, uint8_t prev, uint8_t roll, bool right) {
     if (n > 399) n = 399;  // 33 presses a second for 8 s; past it the figure would touch a note
     uint8_t d[3], k = 0, w = 0;
     do d[k] = n % 10, w += pgm_read_byte(&BIG[d[k]].adv), k++; while (n /= 10);
-    for (uint8_t x = 127 - w; k--;) x += glyph(BIG, BIG_BITS, d[k], x, TOP);
+    for (uint8_t x = 127 - w; k--;) x += glyph(BIG, BIG_IDX, d[k], x, TOP);
     int8_t y = BASELINE - SMALL_CAP + 1;
     // ponytail: two lines; a third note waits until one clears. Beside "Caps word" the figure leaves 2 px
     // at 2xx wpm and 1 px at 3xx
     for (uint8_t i = 0; i < 3 && y > 0; i++)
-      if (seen[i]) typeset(SMALL, SMALL_BITS, NOTE_PAIRS, pgm_read_byte(&NOTE_AT[note[i]]), pgm_read_byte(&NOTE_AT[note[i] + 1]), 1 - rows(seen[i]) * 3, y), y -= 13;
+      if (seen[i]) typeset(SMALL, SMALL_IDX, NOTE_PAIRS, pgm_read_byte(&NOTE_AT[note[i]]), pgm_read_byte(&NOTE_AT[note[i] + 1]), 1 - rows(seen[i]) * 3, y), y -= 13;
     return;
   }
   int8_t y = rows(roll);
@@ -190,16 +193,16 @@ bool oled_task_user(void) {
   uint8_t want = idle < DIM_MS && (!fixed || still < STILL_MS) ? BRIGHT : DIM;
   if (lvl != want) {  // up in about 150 ms (a soft wake, not a snap), down over most of a second; both ease out
     oled_set_brightness(lvl = lvl < want ? lvl + ((want - lvl + 7) >> 3) : lvl - ((lvl - want + (1 << FADE_SHIFT) - 1) >> FADE_SHIFT));
-    // At the bottom, go past what contrast alone can do: shorter pre-charge, lower VCOMH.
-    static bool deep;
-    if ((lvl == DIM) != deep) {
-      deep = lvl == DIM;
-      static const uint8_t PROGMEM cmd[2][5] = {{0x00, 0xD9, 0xF1, 0xDB, 0x20}, {0x00, 0xD9, 0x11, 0xDB, 0x00}};
-      i2c_transmit_P(OLED_DISPLAY_ADDRESS << 1, cmd[deep], 5, 100);
-    }
+  }
+  // At the bottom, go past what contrast alone can do: shorter pre-charge, lower VCOMH.
+  // Checked every frame, so a write the bus drops is tried again.
+  static bool deep;
+  if ((lvl == DIM) != deep) {
+    static const uint8_t PROGMEM cmd[2][5] = {{0x00, 0xD9, 0xF1, 0xDB, 0x20}, {0x00, 0xD9, 0x11, 0xDB, 0x00}};
+    if (i2c_transmit_P(OLED_DISPLAY_ADDRESS << 1, cmd[!deep], 5, 100) == I2C_STATUS_SUCCESS) deep = !deep;
   }
   if (timer_elapsed(sec_at) >= 1000) {
-    sec_at += 1000;
+    sec_at = timer_read();  // from now: no catch-up burst after the screens were off
     if (now_keys) typed[typed_n++ & 7] = now_keys, now_keys = 0;
     if (typed_n > 15) typed_n -= 8;  // keep the count meaning "at least 8" without overflowing
   }
