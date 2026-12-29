@@ -1,4 +1,4 @@
-# Autocorrect dictionary for an RP2040, ordered most useful first. The Pro Micro list is the top of this one.
+# Autocorrect dictionary for an RP2040, ordered most useful first. The Pro Micro list is mostly the top of this one.
 # Each entry earned its place by how often people make that exact mistake in real writing (wordfreq's counts across
 # Reddit, Twitter, web pages, Wikipedia, books and subtitles), divided by the bytes it takes. Typing slips (letters
 # swapped, doubled or dropped) count five times their written count, because most slips get fixed before posting.
@@ -217,6 +217,7 @@ gaurd -> guard
 :apparantly -> apparently
 :backround -> background
 :responsiblity -> responsibility
+:tje:                 -> the
 :concensus -> consensus
 :intial -> initial
 :afterall -> after all

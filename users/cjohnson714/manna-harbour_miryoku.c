@@ -124,9 +124,10 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
     return true;
 }
 
-// Alt-Tab lets go of Alt a second after the last tap.
+// Alt-Tab lets go of Alt a second after the last tap, or as soon as you leave its layer, so typing
+// right after never goes out with Alt held.
 void matrix_scan_user(void) {
-    if (alt_tab_held && timer_elapsed(alt_tab_timer) > 1000) {
+    if (alt_tab_held && (!IS_LAYER_ON(U_MOUSE) || timer_elapsed(alt_tab_timer) > 1000)) {
         unregister_code(KC_LALT);
         alt_tab_held = false;
     }

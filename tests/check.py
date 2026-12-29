@@ -1,0 +1,45 @@
+#!/usr/bin/env python3
+"""Checks that need no keyboard and no QMK. Run: python3 tests/check.py   (needs gcc)"""
+import pathlib, re, subprocess, tempfile
+
+K = pathlib.Path(__file__).resolve().parent.parent / 'keyboards/lily58/rev1/keymaps/cjohnson714'
+
+
+def entries(path, pattern):
+    return sorted(re.findall(pattern, path.read_text(), re.M))
+
+
+def dictionaries():
+    lists = {}
+    for board, txt in (('promicro', 'autocorrect_dictionary.txt'), ('rp2040', 'autocorrect_dictionary_rp2040.txt')):
+        lists[board] = entries(K / txt, r'^([^#\s]\S*)\s*->\s*(.*?)\s*$')
+        built = entries(K / f'autocorrect_data_{board}.h', r'^//\s+(\S+)\s*->\s*(.*?)\s*$')
+        assert lists[board] == built, f'{txt} changed: regenerate autocorrect_data_{board}.h'
+    missing = set(lists['promicro']) - set(lists['rp2040'])
+    assert not missing, f'in the Pro Micro list but not the RP2040 one: {sorted(missing)}'
+    # keymap.c's small Send String can type only these
+    bad = [c for _, c in lists['promicro'] if not re.fullmatch(r"[a-zI' ]+", c)]
+    assert not bad, f'the Pro Micro cannot type: {bad}'
+
+
+def screens():
+    """Runs the real keymap.c on this PC, with sanitizers, and checks when the left screen is lit."""
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = pathlib.Path(tmp)
+        subprocess.run(['gcc', '-g', '-fsanitize=address,undefined', '-fno-sanitize-recover=undefined', '-w',
+                        '-DQMK_KEYBOARD_H="sim_qmk.h"', f'-I{K}/art/sim', f'-I{K}', f'{K}/art/sim/sim.c',
+                        '-o', f'{tmp}/sim'], check=True)
+        script = (f'out {tmp}\nside left\ndefault 0\nac 1\nsc 1\nsocd 1\n'
+                  'type 10 100\nsnap start\ntype 400 200\nsnap long_typing\n'
+                  'run 40000\ntype 8 100\nsnap after_pause\n'
+                  'run 320000\nsnap off\ntype 8 100\nsnap back\n')
+        subprocess.run([f'{tmp}/sim'], input=script, text=True, check=True)
+        got = {n: (int(b), int(off)) for n, b, off in map(str.split, (tmp / 'manifest.txt').read_text().splitlines())}
+    want = {'start': (128, 0), 'long_typing': (0, 0), 'after_pause': (128, 0), 'off': (0, 1), 'back': (128, 0)}
+    assert got == want, f'left screen (brightness, off): got {got}, want {want}'
+
+
+if __name__ == '__main__':
+    dictionaries()
+    screens()
+    print('OK')

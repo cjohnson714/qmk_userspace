@@ -6,7 +6,7 @@
 # contractions people type without the apostrophe. Every typo was checked against 270,000 English words, 22,000
 # names, and Spanish, French, German, Italian, Portuguese and Dutch words. Typos that are also names, places, slang
 # or another language's words were left out. Colons: ":typo" fires at the start of a word, ":typo:" only on the
-# whole word. The RP2040 list (autocorrect_dictionary_rp2040.txt) holds everything that passed, in the same order.
+# whole word. The RP2040 list (autocorrect_dictionary_rp2040.txt) holds nearly all of these and many more.
 
 :dont: -> don't
 :im: -> I'm
@@ -268,4 +268,3 @@ gaurd -> guard
 :efect -> effect
 :unfortunatly -> unfortunately
 :vaccum -> vacuum
-:seperating -> separating

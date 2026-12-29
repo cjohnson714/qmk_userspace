@@ -38,6 +38,9 @@ jobs:
           path: qmk_firmware
           submodules: recursive
 
+      - name: Check the dictionaries and screens
+        run: python3 userspace/tests/check.py
+
       - name: Install the AVR toolchain and QMK CLI
         run: |
           sudo apt-get update -q
@@ -54,6 +57,8 @@ jobs:
           qmk compile -kb "$KEYBOARD" -km "$KEYMAP" -e SKIP_VERSION=yes -e CONVERT_TO=rp2040_ce
 
       - name: Release if the firmware changed
+        # Other branches build and check, but never publish firmware to flash.
+        if: github.ref_name == github.event.repository.default_branch || github.event_name == 'schedule'
         working-directory: userspace
         run: |
           HEX="$(echo "$KEYBOARD" | tr / _)_${KEYMAP}.hex"

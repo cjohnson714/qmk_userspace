@@ -17,6 +17,8 @@ A QWERTY Miryoku keymap for the Lily58, with the USB cable plugged into the righ
 
 Every held layer puts the same keys under the hand that's holding it: the mods, select word, line and all, the Autocorrect and Sentence Case toggles, and the double-taps (Game, Lock, WoW). The wallpaper shows every key, and `wallpaper/wallpaper.py` draws it from `users/cjohnson714/custom_config.h`.
 
+Both boards end Caps Word after 5 seconds idle as well as on space or punctuation.
+
 ## Layout rules
 
 Anything added to the layout has to follow these.
@@ -38,22 +40,22 @@ Both screens use Inter in two sizes, and the text on both sits on the same basel
 
 While you type, the screens are at full brightness. After 30 seconds idle they fade as dim as the panel goes, and after 5 minutes they go dark. Everything drifts by a pixel every few minutes. A screen also dims after a minute with nothing new on it, even while you're typing, and comes back as soon as something changes, because text held bright for hours would burn in. Typing again after a 30-second pause counts as a change. The right screen stays bright while it shows only your speed.
 
+Screen moves run on the clock: each takes 250 ms, starting fast and slowing evenly to an exact stop, the whole name moving as one piece, and is drawn as often as the screens' bus allows, up to 125 frames a second. The screens fade up over about 150 ms when they wake. To get there the keymap's `config.h` runs that bus at 1 MHz on the RP2040 and 800 kHz on the Pro Micro, above the screens' rated 400 kHz. Short wires usually manage it; if a screen shows garbage or freezes, delete those lines to go back to 400 kHz (moves keep their timing, with fewer steps).
+
 The type lives in `keyboards/lily58/rev1/keymaps/cjohnson714/art/`. Run `export.py` after renaming a layer and `mockups.py` to see both screens, then rebuild.
 
 ## Firmware size
 
-The Pro Micro holds 28,672 bytes, and whatever the code leaves free goes to autocorrect words (`art/README.md` keeps the count). QMK grows a little with each release, so one day the daily build will say the firmware is too large. When that happens, delete a few words from the bottom of `keyboards/lily58/rev1/keymaps/cjohnson714/autocorrect_dictionary.txt` (the whole list is ordered most useful first), then run `qmk generate-autocorrect-data` on that file with `-o` pointing at `autocorrect_data_promicro.h` next to it. An RP2040 build uses the long list in `autocorrect_dictionary_rp2040.txt` (regenerate it into `autocorrect_data_rp2040.h` the same way).
+The Pro Micro holds 28,672 bytes, and whatever the code leaves free goes to autocorrect words (`keyboards/lily58/rev1/keymaps/cjohnson714/art/README.md` keeps the count). QMK grows a little with each release, so one day the daily build will say the firmware is too large. When that happens, delete a few words from the bottom of `keyboards/lily58/rev1/keymaps/cjohnson714/autocorrect_dictionary.txt` (the whole list is ordered most useful first), then run `qmk generate-autocorrect-data` on that file with `-o` pointing at `autocorrect_data_promicro.h` next to it. An RP2040 build uses the long list in `autocorrect_dictionary_rp2040.txt` (regenerate it into `autocorrect_data_rp2040.h` the same way).
 
 Nothing here uses mouse keys, media keys, key overrides, Auto Shift, console or command, and QMK leaves those off. Magic, space cadet and grave escape aren't used either, but QMK turns them on, so `users/cjohnson714/rules.mk` turns them off.
 
 ## RP2040 extras
 
-The RP2040 build adds two things the Pro Micro build leaves out, set in `users/cjohnson714/rules.mk` and `config.h` and in the keymap's `config.h`:
+Besides the longer autocorrect list and Game focus (see Firmware size and Game focus), the RP2040 build adds two things the Pro Micro build leaves out, set in `users/cjohnson714/rules.mk` and `config.h` and in the keymap's `config.h`:
 
 - **Double-tap reset to flash:** the Pro Micro already opens its bootloader on one press. On the RP2040, one press restarts the half, two presses within half a second open the RPI-RP2 drive. Every start waits that half second first, to see whether a second press comes.
 - **Every held key reaches the computer (NKRO):** the Pro Micro sends six at most. QMK falls back to six by itself where a BIOS asks for it.
-
-Both boards end Caps Word after 5 seconds idle as well as on space or punctuation. Screen moves run on the clock: each takes 250 ms, starting fast and slowing evenly to an exact stop, the whole name moving as one piece, and is drawn as often as the screens' bus allows, up to 125 frames a second. The screens fade up over about 150 ms when they wake. To get there the keymap's `config.h` runs that bus at 1 MHz on the RP2040 and 800 kHz on the Pro Micro, above the screens' rated 400 kHz. Short wires usually manage it; if a screen shows garbage or freezes, delete those lines to go back to 400 kHz (moves keep their timing, with fewer steps).
 
 ## Game focus (RP2040 only)
 
@@ -80,3 +82,7 @@ Run `qmkonnect -v` and click into the game to see its real window class and titl
 GitHub Actions builds against the newest QMK on every push and once a day. It only makes a release when the firmware changes, so flash whenever a new one shows up.
 
 To build locally, run `qmk config user.overlay_dir="$(realpath .)"` in this folder, then run `qmk compile -kb lily58/rev1 -km cjohnson714`. Add `-e CONVERT_TO=rp2040_ce` for the RP2040 `.uf2`.
+
+## Checks
+
+`python3 tests/check.py` (needs gcc) checks that both autocorrect data files match their word lists, that the RP2040 list has every Pro Micro word, and that the left screen dims and wakes when it should. The build workflow runs it first, and only the default branch publishes a release.
