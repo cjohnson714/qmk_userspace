@@ -98,14 +98,11 @@ static const uint8_t BIG_IDX[] PROGMEM = {
 
 #define BIG_CAP 21  // rows of a capital, top to baseline
 #define BIG_DOT 33
-// layer names in layer order: (glyph, pen x) per letter from WORD_AT[l]; WORD_DOT[l] is where a full stop goes
-static const uint8_t WORD_PAIRS[] PROGMEM = {
-  13, 0, 31, 21, 20, 43, 27, 58, 28, 68, 32, 79, 11, 0, 16, 21,
-  24, 37, 20, 61, 15, 0, 26, 27, 15, 42, 12, 0, 16, 20, 30, 37,
-  22, 52, 21, 58, 16, 75, 28, 91, 20, 101, 15, 0, 22, 27, 25, 34,
-  19, 50, 26, 66, 31, 82, 12, 0, 29, 20, 24, 36, 17, 61, 20, 77,
-  27, 92, 14, 0, 32, 18, 24, 33, 17, 57, 26, 74, 23, 90, 10, 0,
-  29, 16, 25, 32, 18, 48, 28, 63, 22, 73, 26, 79, 25, 95
+// layer names in layer order: 1 byte/letter ((kern+1)<<6)|glyph from WORD_AT[l]; WORD_DOT[l] is the full stop x
+static const uint8_t WORD_RUNS[] PROGMEM = {
+  77, 95, 84, 91, 92, 160, 75, 80, 88, 84, 79, 90, 15, 76, 80, 158,
+  86, 21, 144, 92, 84, 79, 86, 89, 83, 90, 95, 76, 93, 88, 145, 84,
+  91, 78, 96, 88, 81, 154, 87, 74, 93, 89, 82, 92, 86, 26, 89
 };
 
 static const uint8_t WORD_AT[] PROGMEM = {
@@ -132,15 +129,12 @@ static const uint8_t SMALL_IDX[] PROGMEM = {
 
 #define SMALL_CAP 11
 enum { NOTE_CAPS_WORD, NOTE_CAPS_LOCK, NOTE_SOCD_OFF, NOTE_AC_OFF, NOTE_SC_OFF, NOTE_AC_SC_OFF, NOTE_AC_ON, NOTE_SC_ON, NOTE_AC_SC_ON };
-// notes in NOTE_* order: (glyph, pen x) per letter from NOTE_AT[n]
-static const uint8_t NOTE_PAIRS[] PROGMEM = {
-  1, 0, 5, 11, 13, 20, 15, 28, 16, 39, 12, 51, 14, 60, 7, 65,
-  1, 0, 5, 11, 13, 20, 15, 28, 10, 39, 12, 43, 6, 51, 9, 60,
-  4, 0, 3, 10, 1, 21, 2, 32, 12, 46, 8, 54, 8, 59, 0, 0,
-  1, 10, 12, 24, 8, 33, 8, 38, 4, 0, 1, 10, 12, 24, 8, 32,
-  8, 38, 0, 0, 1, 10, 4, 24, 1, 34, 12, 48, 8, 57, 8, 62,
-  0, 0, 1, 10, 12, 24, 11, 33, 4, 0, 1, 10, 12, 24, 11, 32,
-  0, 0, 1, 10, 4, 24, 1, 34, 12, 48, 11, 57
+// notes in NOTE_* order: 1 byte/letter ((kern+1)<<5)|glyph from NOTE_AT[n]
+static const uint8_t NOTE_RUNS[] PROGMEM = {
+  33, 37, 45, 15, 144, 44, 46, 39, 33, 37, 45, 15, 138, 76, 6, 73,
+  36, 35, 33, 34, 172, 8, 40, 32, 33, 140, 40, 40, 36, 33, 140, 8,
+  72, 32, 33, 132, 33, 140, 40, 40, 32, 33, 140, 43, 36, 33, 140, 11,
+  32, 33, 132, 33, 140, 43
 };
 
 static const uint8_t NOTE_AT[] PROGMEM = {

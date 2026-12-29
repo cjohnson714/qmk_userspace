@@ -36,7 +36,7 @@ The right screen shows your typing speed, plus a short note only when something 
 
 Both screens use Inter in two sizes, and the text on both sits on the same baseline; a few letters are touched up by hand where the 1-bit pixels let the shapes down. The wallpaper is set in Inter too.
 
-While you type, the screens are at full brightness. After 30 seconds idle they fade as dim as the panel goes, and after 5 minutes they go dark. Everything drifts by a pixel every few minutes. A screen also dims after a minute with nothing new on it, even while you're typing, and comes back as soon as something changes, because text held bright for hours would burn in. The right screen stays bright while it shows only your speed.
+While you type, the screens are at full brightness. After 30 seconds idle they fade as dim as the panel goes, and after 5 minutes they go dark. Everything drifts by a pixel every few minutes. A screen also dims after a minute with nothing new on it, even while you're typing, and comes back as soon as something changes, because text held bright for hours would burn in. Typing again after a 30-second pause counts as a change. The right screen stays bright while it shows only your speed.
 
 The type lives in `keyboards/lily58/rev1/keymaps/cjohnson714/art/`. Run `export.py` after renaming a layer and `mockups.py` to see both screens, then rebuild.
 

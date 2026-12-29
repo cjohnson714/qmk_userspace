@@ -96,9 +96,14 @@ static uint8_t glyph(const glyph_t *t, const uint8_t *idx, uint8_t g, uint8_t x,
   }
   return pgm_read_byte(&t[g].adv);
 }
-// A run of type: (glyph, pen x) pairs i to end, set from x, spaced and kerned as the typeface intends.
-static void typeset(const glyph_t *t, const uint8_t *idx, const uint8_t *pairs, uint8_t i, uint8_t end, uint8_t x, int8_t y) {
-  for (; i < end; i++) glyph(t, idx, pgm_read_byte(&pairs[2 * i]), x + pgm_read_byte(&pairs[2 * i + 1]), y);
+// A run of type: 1 packed byte per letter (((kern+1)<<shift)|glyph), from i to end, spaced and kerned.
+static void typeset(const glyph_t *t, const uint8_t *idx, const uint8_t *runs, uint8_t i, uint8_t end, uint8_t x, int8_t y, uint8_t shift) {
+  uint8_t mask = (1u << shift) - 1;
+  for (; i < end; i++) {
+    uint8_t b = pgm_read_byte(&runs[i]);
+    x += (int8_t)(b >> shift) - 1;
+    x += glyph(t, idx, b & mask, x, y);
+  }
 }
 
 // One baseline for both screens: BIG capitals centred on the 32 rows, descenders hanging below.
@@ -120,7 +125,7 @@ static __attribute__((noinline)) uint8_t step(uint8_t t, bool in, uint8_t dt) { 
 // The stop rises onto the baseline, and stays with its own name as it goes.
 static uint8_t dot, dot_l;  // 0 (gone) .. MOVE_MS (in place); the layer it belongs to
 static void title(uint8_t l, int8_t y) {
-  typeset(BIG, BIG_IDX, WORD_PAIRS, pgm_read_byte(&WORD_AT[l]), pgm_read_byte(&WORD_AT[l + 1]), 1, y + TOP);
+  typeset(BIG, BIG_IDX, WORD_RUNS, pgm_read_byte(&WORD_AT[l]), pgm_read_byte(&WORD_AT[l + 1]), 1, y + TOP, 6);
   if (dot && l == dot_l) glyph(BIG, BIG_IDX, BIG_DOT, 1 + pgm_read_byte(&WORD_DOT[l]), y + TOP + rows(dot) / 4);
 }
 
@@ -161,7 +166,7 @@ static void draw(uint8_t L, uint8_t prev, uint8_t roll, bool right) {
     // ponytail: two lines; a third note waits until one clears. Beside "Caps word" the figure leaves 2 px
     // at 2xx wpm and 1 px at 3xx
     for (uint8_t i = 0; i < 3 && y > 0; i++)
-      if (seen[i]) typeset(SMALL, SMALL_IDX, NOTE_PAIRS, pgm_read_byte(&NOTE_AT[note[i]]), pgm_read_byte(&NOTE_AT[note[i] + 1]), 1 - rows(seen[i]) * 3, y), y -= 13;
+      if (seen[i]) typeset(SMALL, SMALL_IDX, NOTE_RUNS, pgm_read_byte(&NOTE_AT[note[i]]), pgm_read_byte(&NOTE_AT[note[i] + 1]), 1 - rows(seen[i]) * 3, y, 5), y -= 13;
     return;
   }
   int8_t y = rows(roll);
@@ -177,6 +182,9 @@ bool oled_task_user(void) {
   static uint32_t at;
   if (st.taps != taps_seen) taps_seen = st.taps, at = timer_read32();
   uint32_t idle = is_keyboard_master() ? last_input_activity_elapsed() : timer_elapsed32(at);
+  static bool paused, woke;  // typing again after a pause counts as something new
+  if (idle >= DIM_MS) paused = true;
+  else if (paused) paused = false, woke = true;
   if (idle > OFF_MS) { oled_off(); return false; }
   oled_on();
   // A new frame waits until the panel has all of the last one. QMK sends one block a main loop, top
@@ -214,7 +222,8 @@ bool oled_task_user(void) {
   if (now != next) next = now, held = 0; else held = held + dt < HOLD_MS ? held + dt : HOLD_MS;
   if (now != L && (now < NAV || held == HOLD_MS)) prev = L, L = now, roll = 0;
   else roll = step(roll, true, dt);
-  dx = (int8_t[]){0, 1, 0, -1}[(timer_read32() >> 18) & 3];
+  uint8_t phase = (timer_read32() >> 18) & 3;  // 0, 1, 0, -1
+  dx = (phase & 1) * (1 - (int8_t)(phase & 2));
 
   memset(buf, 0, sizeof buf);
   bool right = !is_keyboard_left();
@@ -225,7 +234,7 @@ bool oled_task_user(void) {
     uint16_t want = n ? sum * 12 / n * 16 : 0;  // presses a second -> words a minute (5 presses a word)
     shown += ((int16_t)(want - shown)) / SPEED_EASE;
   }
-  if (tick(dt) || roll < MOVE_MS) still = 0;  // anything new: full brightness at once
+  if (tick(dt) || roll < MOVE_MS || woke) still = 0, woke = false;  // anything new: full brightness at once
   else if (still < STILL_MS) still += dt;
   draw(L, prev, roll, right);
   // QMK compares every byte and sends only the blocks that changed. ponytail: a second 512-byte frame
