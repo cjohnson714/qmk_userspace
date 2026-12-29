@@ -85,4 +85,4 @@ To build locally, run `qmk config user.overlay_dir="$(realpath .)"` in this fold
 
 ## Checks
 
-`python3 tests/check.py` (needs gcc) checks that both autocorrect data files match their word lists, that the RP2040 list has every Pro Micro word, and that the left screen dims and wakes when it should. The build workflow runs it first, and only the default branch publishes a release.
+`python3 tests/check.py` (needs gcc) checks that both autocorrect data files match their word lists, that the Pro Micro list is the top of the RP2040 list, and that the left screen dims and wakes when it should. The build workflow runs it first, and only the default branch publishes a release.

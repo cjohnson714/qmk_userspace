@@ -10,13 +10,15 @@ def entries(path, pattern):
 
 
 def dictionaries():
-    lists = {}
+    lists, ordered = {}, {}
     for board, txt in (('promicro', 'autocorrect_dictionary.txt'), ('rp2040', 'autocorrect_dictionary_rp2040.txt')):
-        lists[board] = entries(K / txt, r'^([^#\s]\S*)\s*->\s*(.*?)\s*$')
+        ordered[board] = re.findall(r'^([^#\s]\S*)\s*->\s*(.*?)\s*$', (K / txt).read_text(), re.M)
+        lists[board] = sorted(ordered[board])
         built = entries(K / f'autocorrect_data_{board}.h', r'^//\s+(\S+)\s*->\s*(.*?)\s*$')
         assert lists[board] == built, f'{txt} changed: regenerate autocorrect_data_{board}.h'
-    missing = set(lists['promicro']) - set(lists['rp2040'])
-    assert not missing, f'in the Pro Micro list but not the RP2040 one: {sorted(missing)}'
+    typable = [e for e in ordered['rp2040'] if re.fullmatch(r"[a-zI' ]+", e[1])]
+    top = typable[:len(ordered['promicro'])]
+    assert ordered['promicro'] == top, 'the Pro Micro list must be the top of the RP2040 list, in the same order'
     # keymap.c's small Send String can type only these
     bad = [c for _, c in lists['promicro'] if not re.fullmatch(r"[a-zI' ]+", c)]
     assert not bad, f'the Pro Micro cannot type: {bad}'
