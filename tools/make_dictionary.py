@@ -29,8 +29,17 @@ modules = pathlib.Path(sys.argv[1])
 english = set(json.load(open(modules / 'an-array-of-english-words/index.json')))
 names = {n.strip().lower() for f in modules.glob('@stdlib/datasets-*first-names-en/data/*.txt') for n in open(f)}
 assert names, 'first-name lists not found'
-ON_PURPOSE = set(('moore boyd hans hugh wong kohn abby noone suh caf dota cleary socal sadi gud ded ambien basf flagg yeats intl cna nwo '
-                 'lazer gir abl haa godo alo edn chanel dum herr shen').split())
+# Names, brands, places, abbreviations, slang and real words: people type these on purpose.
+ON_PURPOSE = set("""
+simeone antti numan choos goos jame ofo tello xcode liker hurr infp sirte motherf nolte blac
+moore boyd hans hugh wong kohn abby noone suh caf dota cleary socal sadi gud ded ambien basf flagg yeats intl
+cna nwo lazer gir abl haa godo alo edn chanel dum herr shen apologism adventus boren boyes boye brite brower
+carew creedence cruze daro dayz daya earnt coty bering beren brest hoth biol doot fiore fite forde folx gord
+hax holme hime jove jost jeet mert lile linz lene linde lats lsat maco markey medan parm paye parana pitty
+humber hashi inyo kidz getz goole ehr optin persson peron grom mayu mian misa chie asser preds publix ratner
+rael reda reay riek rocko seema seve showa soong sumer slac tigger tims timex thani thanh woh wew zaid sajid
+saif saud sats yume thq hite ight tork trai weill wilk yori bren kore
+""".split())
 NEVER = {'wth', 'pres', 'kung', 'mored', 'thei', 'welp', 'sith', 'stoll', 'mire'}  # typed on purpose, though the lists don't say so
 freq = lambda w, lang='en': word_frequency(w, lang)
 words = [w for w in top_n_list('en', 6000) if re.fullmatch('[a-z]{4,}', w) and w in english]
@@ -80,7 +89,7 @@ def entry(typo, fix, score):  # QMK stores the typo and only the part of the fix
 
 def on_purpose(typo, fix):  # names, brands, abbreviations, and "goin" for "going"
     t = typo.strip(':')
-    return typo == f':{t}:' and (t in ON_PURPOSE or fix == t + 'g' and t.endswith('in') and t not in misspelt)
+    return t in ON_PURPOSE or typo == f':{t}:' and fix == t + 'g' and t.endswith('in')
 
 
 print('removed:', *[t for t, f in old if on_purpose(t, f)])

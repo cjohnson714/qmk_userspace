@@ -12,16 +12,13 @@
 :didnt:              -> didn't
 :adn:                -> and
 :cant:               -> can't
-:goin:               -> going
 :isnt:               -> isn't
 :theres:             -> there's
 :wont:               -> won't
 :hes:                -> he's
 :ive:                -> I've
-:gettin:             -> getting
 :doesnt:             -> doesn't
 :wasnt:              -> wasn't
-:nothin:             -> nothing
 :thw:                -> the
 :ofr:                -> for
 :thta                -> that
@@ -41,7 +38,6 @@
 :havent:             -> haven't
 :andthe              -> and the
 :thaat:              -> that
-:somethin:           -> something
 :tihs:               -> this
 :inthe               -> in the
 :wouldnt:            -> wouldn't
@@ -73,7 +69,6 @@
 :havee:              -> have
 :tthis:              -> this
 :thye:               -> they
-:runnin:             -> running
 :havve:              -> have
 :theyre:             -> they're
 :onthe:              -> on the
@@ -103,7 +98,6 @@
 :iwll:               -> will
 :moer:               -> more
 :yourr:              -> your
-:sittin:             -> sitting
 :beeen:              -> been
 :ujst:               -> just
 :wehn                -> when
@@ -256,7 +250,6 @@
 :neeed:              -> need
 :abut:               -> about
 :abbout:             -> about
-:dancin:             -> dancing
 :whic:               -> which
 :mmore:              -> more
 :stil:               -> still
@@ -281,7 +274,6 @@ occured              -> occurred
 :tehn:               -> then
 :recieve             -> receive
 :theeir:             -> their
-:trippin:            -> tripping
 :woul:               -> would
 :themm:              -> them
 :alsoo:              -> also
@@ -307,7 +299,6 @@ truely               -> truly
 :qith                -> with
 :infact              -> in fact
 :whch                -> which
-:poppin:             -> popping
 :whiich:             -> which
 :voer:               -> over
 :amke:               -> make
@@ -328,7 +319,6 @@ truely               -> truly
 :colud:              -> could
 :yera:               -> year
 :nede:               -> need
-:dyin:               -> dying
 :agian               -> again
 :woud:               -> would
 :theem:              -> them
@@ -336,4 +326,14 @@ truely               -> truly
 :seperate            -> separate
 :peopple:            -> people
 :definately          -> definitely
-:humber:             -> number
+:thhere:             -> there
+:thaty:              -> that
+:thatr:              -> that
+:siad:               -> said
+:overr:              -> over
+:reallly:            -> really
+:mcuh                -> much
+:wouuld:             -> would
+:bbeen:              -> been
+:thann:              -> than
+:thsee:              -> these

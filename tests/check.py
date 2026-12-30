@@ -19,6 +19,10 @@ def dictionaries():
     typable = [e for e in ordered['rp2040'] if re.fullmatch(r"[a-zI' ]+", e[1])]
     top = typable[:len(ordered['promicro'])]
     assert ordered['promicro'] == top, 'the Pro Micro list must be the top of the RP2040 list, in the same order'
+    tool = (K.parents[4] / 'tools/make_dictionary.py').read_text()
+    on_purpose = set(re.search(r'ON_PURPOSE = set\("""(.*?)"""', tool, re.S)[1].split())
+    back = sorted(on_purpose & {t.strip(':') for t, _ in lists['rp2040']})
+    assert not back, f'words people type on purpose are being autocorrected: {back}'
     # keymap.c's small Send String can type only these
     bad = [c for _, c in lists['promicro'] if not re.fullmatch(r"[a-zI' ]+", c)]
     assert not bad, f'the Pro Micro cannot type: {bad}'
