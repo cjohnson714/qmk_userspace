@@ -13,7 +13,7 @@
 
 ## Flash and RAM
 
-Flash on the Pro Micro is the limit (28,672 bytes). This build: 28,614, 58 free (QMK 6edd6171), with a 333-word dictionary filled to the brim on purpose and ranked by how often each mistype is likely per byte (the email key was taken out to make room; asym_eager_defer_pk debounce, no Button layer; WoW reading Game's keys instead of storing a copy, the 36-key layers stored as 36 keys each, LAYER_STATE_8BIT, two GCC size flags in rules.mk and a computed Chordal Hold handedness pay for it).
+Flash on the Pro Micro is the limit (28,672 bytes). This build: 28,616, 56 free (QMK 6edd6171), with a 345-word dictionary filled to the brim on purpose and ranked by how often each mistype is likely per byte (the email key was taken out to make room; asym_eager_defer_pk debounce, no Button layer; WoW reading Game's keys instead of storing a copy, the 36-key layers stored as 36 keys each, LAYER_STATE_8BIT, two GCC size flags in rules.mk and a computed Chordal Hold handedness pay for it).
 
 RAM: 1,693 of 2,560 bytes, with a second 512-byte copy of the screen in keymap.c.
 

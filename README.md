@@ -86,3 +86,9 @@ To build locally, run `qmk config user.overlay_dir="$(realpath .)"` in this fold
 ## Checks
 
 `python3 tests/check.py` (needs gcc) checks that both autocorrect data files match their word lists, that the Pro Micro list is the top of the RP2040 list, and that the left screen dims and wakes when it should. The build workflow runs it first, and only the default branch publishes a release.
+
+## Autocorrect lists
+
+`tools/make_dictionary.py` builds the RP2040 list from `tools/hand_picked.txt` plus mistakes real typists made. The Pro Micro list is its top. `tools/score_dictionary.py` reports how many held-back mistakes each list fixes. Both read `aalto_summary.json.gz`, made by `tools/aalto_summary.py`; keep your copy, it isn't in the repo.
+
+Typing data: Dhakal, Feit, Kristensson and Oulasvirta, "Observations on Typing from 136 Million Keystrokes", CHI 2018.
