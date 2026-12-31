@@ -76,11 +76,44 @@ layer_state_t default_layer_state_set_user(layer_state_t state) {
 uint8_t locked_layer;  // the held layer a double tap of the inner index keeps on, 0 = none (on the screens)
 layer_state_t layer_state_set_user(layer_state_t state) { return locked_layer ? state | (layer_state_t)1 << locked_layer : state; }
 
+// Autocorrect retypes in lowercase, so a fix to the first letter ("Yhe" -> "the") would lose the capital that
+// Sentence Case or Shift gave it. Bit n of cap_history: was the key n presses back typed with Shift?
+#ifdef __AVR__
+static uint16_t cap_history;  // the longest Pro Micro typo is 11 letters
+#else
+static uint32_t cap_history;
+#endif
+
+bool apply_autocorrect(uint8_t backspaces, const char *str, char *typo, char *correct) {
+    const char first = pgm_read_byte(str);
+    // only a word's first letter: shifted, and the key before it not
+    if ((cap_history >> backspaces & 3) != 1 || first < 'a' || first > 'z') return true;
+    while (backspaces--) tap_code(KC_BSPC);
+    tap_code16(S(KC_A + first - 'a'));
+    send_string_P(str + 1);
+    return false;
+}
+
+static uint8_t held_layers;  // bit n: the thumb for layer n is down
+
 bool process_record_user(uint16_t keycode, keyrecord_t *record) {
     if (record->event.pressed) keymap_on_press();
+    uint16_t typed = keycode;
+    if (IS_QK_LAYER_TAP(keycode) || IS_QK_MOD_TAP(keycode)) {
+        typed = record->tap.count ? (uint8_t)keycode : KC_NO;  // a held mod or layer types nothing
+        if (IS_QK_LAYER_TAP(keycode) && !record->tap.count) {
+            const uint8_t bit = 1 << QK_LAYER_TAP_GET_LAYER(keycode);
+            held_layers ^= bit;
+        }
+    }
+    if (record->event.pressed) {
+        if (typed == KC_BSPC) cap_history >>= 1;
+        else if (typed) cap_history = cap_history << 1 | !!((get_mods() | get_weak_mods()) & MOD_MASK_SHIFT);
+    }
     static uint16_t dt_key, dt_at;
     if (keycode == U_GAME_FN) {  // game thumb: hold for Fun, double-tap for Qwerty
-        if (!record->event.pressed) { layer_off(U_FUN); return false; }
+        if (!record->event.pressed) { held_layers &= ~(1 << U_FUN); layer_off(U_FUN); return false; }
+        held_layers |= 1 << U_FUN;
         layer_on(U_FUN);
         keycode = U_DT_BASE;
     }
@@ -91,7 +124,7 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
         if (keycode == U_DT_LOCK) {  // keep the held layer on after its thumb lets go; again to let it go
             const uint8_t l = locked_layer;
             locked_layer = l ? 0 : get_highest_layer(layer_state);
-            if (l) layer_off(l);
+            if (l && !(held_layers & 1 << l)) layer_off(l);  // a held thumb keeps its layer until let go
             return false;
         }
         if (locked_layer) { const uint8_t l = locked_layer; locked_layer = 0; layer_off(l); }  // as game_focus.c does
@@ -99,6 +132,7 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
         return false;
     }
     if (record->event.pressed) dt_key = 0;  // anything in between breaks a double tap
+    if (keycode == KC_LALT && record->event.pressed) alt_tab_held = false;  // now it is your Alt
     if (keycode == U_SOCD) {
         if (record->event.pressed) socd_pref = !socd_pref, default_layer_state_set_user(default_layer_state);
         return false;
@@ -108,7 +142,8 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
         return false;
     }
     if ((keycode == U_ALT_TAB || keycode == U_ALT_STAB) && record->event.pressed) {
-        if (!alt_tab_held) { alt_tab_held = true; register_code(KC_LALT); }
+        // an Alt you are holding yourself stays yours: it is never taken over, so never released for you
+        if (!alt_tab_held && !(get_mods() & MOD_BIT(KC_LALT))) { alt_tab_held = true; register_code(KC_LALT); }
         alt_tab_timer = timer_read();
         tap_code16(keycode == U_ALT_TAB ? KC_TAB : S(KC_TAB));
         return false;

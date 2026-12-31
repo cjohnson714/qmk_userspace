@@ -45,7 +45,20 @@ def screens():
     assert got == want, f'left screen (brightness, off): got {got}, want {want}'
 
 
+def keys():
+    """Runs the real key handling on this PC: capitals in corrections, unlocking a layer, Alt-Tab."""
+    source = (K.parents[4] / 'users/cjohnson714/manna-harbour_miryoku.c').read_text()
+    with tempfile.TemporaryDirectory() as tmp:
+        start, end = source.index('static bool alt_tab_held'), source.index('// Flow Tap:')
+        pathlib.Path(tmp, 'keys_under_test.h').write_text(source[start:end])
+        subprocess.run(['gcc', '-g', '-fsanitize=address,undefined', '-fno-sanitize-recover=undefined', '-w',
+                        f'-I{tmp}', f'-I{K.parents[4]}/users/cjohnson714', f'{K.parents[4]}/tests/test_keys.c',
+                        '-o', f'{tmp}/keys'], check=True)
+        subprocess.run([f'{tmp}/keys'], check=True)
+
+
 if __name__ == '__main__':
     dictionaries()
     screens()
+    keys()
     print('OK')
