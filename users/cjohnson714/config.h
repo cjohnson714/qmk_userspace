@@ -25,6 +25,9 @@
 #define NO_ACTION_ONESHOT          // no one-shot keys in this layout; Sentence Case is patched not to need them
 #endif
 // Caps Word keeps QMK's default: it ends on space or punctuation, or after 5 s without a key.
+// Sentence Case forgets the sentence after this many ms without a key (its own default is 5000). The keyboard can't see
+// the mouse, so after ". " and a click elsewhere, the next letter would otherwise get a capital.
+#define SENTENCE_CASE_TIMEOUT 2000
 
 #ifndef __AVR__
 // RP2040: every held key reaches the computer (NKRO, rules.mk), not just six. QMK falls back to six

@@ -17,7 +17,7 @@ A QWERTY Miryoku keymap for the Lily58, with the USB cable plugged into the righ
 
 Every held layer puts the same keys under the hand that's holding it: the mods, select word, line and all, the Autocorrect and Sentence Case toggles, and the double-taps (Game, Lock, WoW). The wallpaper shows every key, and `wallpaper/wallpaper.py` draws it from `users/cjohnson714/custom_config.h`.
 
-Both boards end Caps Word after 5 seconds idle as well as on space or punctuation.
+Both boards end Caps Word after 5 seconds idle as well as on space or punctuation. Sentence Case forgets the sentence after 2 seconds without a key, so a click elsewhere after a full stop rarely gives you a stray capital. The cost is that a sentence you pause that long over starts in lowercase (`SENTENCE_CASE_TIMEOUT` in `users/cjohnson714/config.h`).
 
 ## Layout rules
 
