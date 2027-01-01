@@ -351,12 +351,10 @@ begining             -> beginning
 :grea:               -> great
 :parliment           -> parliament
 :jusy:               -> just
-:wya:                -> way
 :veru:               -> very
 enviroment           -> environment
 :thath:              -> that
 :oly:                -> only
-:bussy:              -> busy
 :cou:                -> could
 :theur:              -> their
 :tiem:               -> time

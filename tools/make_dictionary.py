@@ -26,7 +26,7 @@ names = {n.strip().lower() for f in modules.glob('@stdlib/datasets-*first-names-
 assert names, 'first-name lists not found'
 # Names, brands, places, abbreviations, slang and real words: people type these on purpose.
 ON_PURPOSE = set("""
-shure helo
+shure helo wya bussy
 amd ack hsa bak mapp mau noy ihs onr ang abd daa segway serie frm
 foe goof nit jut cassim masia manal japa econo loui thereis therei thelist thinkwe knowif knowi youin willbe willb areyou
 wanto morenow fromit fromaps whatis wheni thatis thatb
