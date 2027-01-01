@@ -58,6 +58,14 @@ extern "C" {
 #define SENTENCE_CASE_BUFFER_SIZE 8
 #endif  // SENTENCE_CASE_BUFFER_SIZE
 
+// Local change (cjohnson714): a byte per remembered key on the Pro Micro. Every key that reaches the buffer and
+// is not a plain key is a shifted symbol, whose low byte is never one of the letters, Space or . looked for.
+#ifdef __AVR__
+typedef uint8_t sentence_case_key_t;
+#else
+typedef uint16_t sentence_case_key_t;
+#endif
+
 void sentence_case_on(void); /**< Enables Sentence Case. */
 void sentence_case_off(void); /**< Disables Sentence Case. */
 void sentence_case_toggle(void); /**< Toggles Sentence Case. */
@@ -101,7 +109,7 @@ void sentence_case_primed(bool primed);
  * @param buffer Buffer of the last `SENTENCE_CASE_BUFFER_SIZE` keycodes.
  * @return whether there is a real sentence ending.
  */
-bool sentence_case_check_ending(const uint16_t* buffer);
+bool sentence_case_check_ending(const sentence_case_key_t* buffer);
 
 /**
  * Macro to be used in `sentence_case_check_ending()`.
@@ -117,11 +125,11 @@ bool sentence_case_check_ending(const uint16_t* buffer);
  */
 #define SENTENCE_CASE_JUST_TYPED(...)                               \
   ({                                                                \
-    static const uint16_t PROGMEM pattern[] = {__VA_ARGS__};        \
+    static const sentence_case_key_t PROGMEM pattern[] = {__VA_ARGS__}; \
     sentence_case_just_typed_P(buffer, pattern,                     \
-                               sizeof(pattern) / sizeof(uint16_t)); \
+                               sizeof(pattern) / sizeof(pattern[0])); \
   })
-bool sentence_case_just_typed_P(const uint16_t* buffer, const uint16_t* pattern,
+bool sentence_case_just_typed_P(const sentence_case_key_t* buffer, const sentence_case_key_t* pattern,
                                 int8_t pattern_len);
 
 /**

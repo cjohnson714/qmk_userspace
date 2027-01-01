@@ -74,8 +74,12 @@ oled_rotation_t oled_init_user(oled_rotation_t rotation) {
 }
 
 // ---- drawing ---------------------------------------------------------------
-static uint8_t buf[OLED_MATRIX_SIZE];  // the frame (QMK keeps its own copy: what the panel should show)
+#ifndef __AVR__  // tiny.S draws into it too
+static
+#endif
+uint8_t buf[OLED_MATRIX_SIZE];  // the frame (QMK keeps its own copy: what the panel should show)
 static int8_t dx;  // shifts everything a pixel now and then, so nothing burns in
+#ifndef __AVR__
 static void col(uint8_t x, int8_t y, uint8_t b) {  // 8 pixels down from (x, y), clipped to the screen
   x += dx;  // off the left edge wraps past 127, so it clips too
   if (x > 127 || y < -7 || y > 31) return;
@@ -105,6 +109,19 @@ static void typeset(const glyph_t *t, const uint8_t *idx, const uint8_t *runs, u
     x += glyph(t, idx, b & mask, x, y);
   }
 }
+#else
+// The Pro Micro keeps its letters as outlines and fills them with ink as it draws: users/cjohnson714/tiny.S.
+uint8_t draw_letter(uint8_t letter, uint8_t x, int8_t y);  // returns the pen after it
+#define glyph(font, idx, g, x, y) draw_letter((font) + (g), dx + (x), y)
+static void typeset(uint8_t font, const uint8_t *idx, const uint8_t *runs, uint8_t i, uint8_t end, uint8_t x, int8_t y, uint8_t shift) {
+  uint8_t mask = (1u << shift) - 1;
+  x += dx;
+  for (; i < end; i++) {
+    uint8_t b = pgm_read_byte(&runs[i]);
+    x = draw_letter((b & mask) + font, x + (int8_t)(b >> shift) - 1, y);
+  }
+}
+#endif
 
 // One baseline for both screens: BIG capitals centred on the 32 rows, descenders hanging below.
 #define TOP ((32 - BIG_CAP) / 2)
@@ -160,8 +177,13 @@ static void draw(uint8_t L, uint8_t prev, uint8_t roll, bool right) {
     uint16_t n = (shown + 8) >> 4;  // the figure, flush right; digits are BIG glyphs 0-9
     if (n > 399) n = 399;  // 33 presses a second for 8 s; past it the figure would touch a note
     uint8_t d[3], k = 0, w = 0;
+#ifdef __AVR__
+    do d[k] = n % 10, w += pgm_read_byte(&DIGIT_ADV[d[k]]), k++; while (n /= 10);
+    for (uint8_t x = 127 + dx - w; k--;) x = draw_letter(d[k], x, TOP);
+#else
     do d[k] = n % 10, w += pgm_read_byte(&BIG[d[k]].adv), k++; while (n /= 10);
     for (uint8_t x = 127 - w; k--;) x += glyph(BIG, BIG_IDX, d[k], x, TOP);
+#endif
     int8_t y = BASELINE - SMALL_CAP + 1;
     // ponytail: two lines; a third note waits until one clears. Beside "Caps word" the figure leaves 2 px
     // at 2xx wpm and 1 px at 3xx
@@ -225,7 +247,9 @@ bool oled_task_user(void) {
   uint8_t phase = (timer_read32() >> 18) & 3;  // 0, 1, 0, -1
   dx = (phase & 1) * (1 - (int8_t)(phase & 2));
 
+#ifndef __AVR__
   memset(buf, 0, sizeof buf);
+#endif
   bool right = !is_keyboard_left();
   if (right) {  // ease the speed toward the last 8 seconds of typing
     uint16_t sum = 0;
@@ -236,6 +260,15 @@ bool oled_task_user(void) {
   }
   if (tick(dt) || roll < MOVE_MS || woke) still = 0, woke = false;  // anything new: full brightness at once
   else if (still < STILL_MS) still += dt;
+#ifdef __AVR__
+  // A frame where nothing moved would come out the same, so skip it. That leaves the Pro Micro time to unpack
+  // its letters: screens and keys keep the pace they had.
+  static uint8_t drawn[14];
+  uint8_t frame[14] = {L, prev, roll, dx, dot, dot_l, seen[0], seen[1], seen[2], note[0], note[1], note[2], (shown + 8) >> 4, (shown + 8) >> 12};
+  if (!memcmp(frame, drawn, sizeof frame)) return false;
+  memcpy(drawn, frame, sizeof frame);
+  memset(buf, 0, sizeof buf);
+#endif
   draw(L, prev, roll, right);
   // QMK compares every byte and sends only the blocks that changed. ponytail: a second 512-byte frame
   // (RAM: 1.7 of 2.5 KB) instead of a checksum per block, which cost flash and could miss a change.
@@ -245,22 +278,3 @@ bool oled_task_user(void) {
 
 // Chordal Hold: which hand a key is on. The left half's matrix rows come first.
 char chordal_hold_handedness(keypos_t key) { return key.row < MATRIX_ROWS / 2 ? 'L' : 'R'; }
-
-#if defined(__AVR__) && !defined(SEND_STRING_ENABLE)
-// A small stand-in for QMK's Send String (about 0.3 KB less): it types only what this keymap sends,
-// autocorrect's fixes (a-z, I, ' and space) and Select Word's key taps.
-void send_string_with_delay_P(const char *s, uint8_t interval) {
-  for (uint8_t c; (c = pgm_read_byte(s++));) {
-    if (c == SS_QMK_PREFIX) {  // then a tap, press or release code, then the keycode
-      uint8_t code = pgm_read_byte(s++), k = pgm_read_byte(s++);
-      if (code == SS_TAP_CODE) tap_code(k);
-      else if (code == SS_DOWN_CODE) register_code(k);
-      else unregister_code(k);
-    } else if (c == ' ') tap_code(KC_SPC);
-    else if (c == '\'') tap_code(KC_QUOT);
-    else if (c < 'a') tap_code16(S(KC_A + c - 'A'));
-    else tap_code(KC_A + c - 'a');
-  }
-}
-void send_string_P(const char *s) { send_string_with_delay_P(s, 0); }
-#endif

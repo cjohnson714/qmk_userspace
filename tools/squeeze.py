@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Shrinks QMK's autocorrect data: the same endings are stored once and pointed at. The keyboard code is unchanged.
 
-Run on every header that `qmk generate-autocorrect-data` writes:
-    python3 tools/squeeze.py path/to/autocorrect_data_*.h
+For the RP2040's list. Run it on the header that `qmk generate-autocorrect-data` writes:
+    python3 tools/squeeze.py path/to/autocorrect_data_rp2040.h
 
 QMK's format is a tree with 2-byte absolute links, so any link may point at bytes another word already uses:
   leaf    0x80+backspaces, text, 0

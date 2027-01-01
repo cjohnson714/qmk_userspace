@@ -31,6 +31,9 @@
 // Screens: brightness and sleep are handled in keymap.c, which draws its own type (oled_art.h).
 #define OLED_BRIGHTNESS 0
 #define OLED_TIMEOUT 0
+#ifdef __AVR__
+#define OLED_UPDATE_PROCESS_LIMIT 2  // two blocks of the screen at a time: a frame takes longer to draw than it did
+#endif
 #define OLED_UPDATE_INTERVAL 0  // keymap.c paces its own frames (FRAME_MS); QMK's split default, 50 ms,
                                 // held the screens to 20 fps and stretched every animation by 5/3
 #undef OLED_FONT_H

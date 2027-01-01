@@ -8,8 +8,8 @@ tools/hand_picked.txt is always kept. The rest are whole-word (":typo:") and mus
 the correction at least 4 times as often as anything else you could have meant by that typing. How often each
 slip happens comes from the Aalto 136M Keystrokes study (Dhakal et al., CHI 2018), boiled down by
 tools/aalto_summary.py. Only its "train" people are used here; tools/score_dictionary.py scores on the others.
-Afterwards, regenerate the data files with qmk generate-autocorrect-data, run tools/squeeze.py on them, and copy the top of the list to the
-Pro Micro's (tests/check.py checks it)."""
+Afterwards, regenerate autocorrect_data_rp2040.h with qmk generate-autocorrect-data and run tools/squeeze.py on it. Then copy the
+top of the list to the Pro Micro's and run tools/pack_autocorrect.py (tests/check.py checks both)."""
 import gzip, json, os, pathlib, re, sys
 import codespell_lib
 from wordfreq import top_n_list, word_frequency

@@ -8,18 +8,19 @@
                 biggest that fits "Navigate." with the capitals centred), 15 px for the notes. Rename a layer
                 in `WORDS` or a note in `NOTES` (it also writes the NOTE_* names keymap.c uses), run it. Needs Pillow, numpy, and Inter (Debian: `fonts-inter`;
                 elsewhere set INTER=/path/InterDisplay-SemiBold.otf).
+- `outlines.py` packs that type for the Pro Micro into `../oled_art_promicro.inc`, as outlines. `export.py` runs it. Needs numpy.
 - `mockups.py`  pictures and GIFs of both screens, drawn by the real `keymap.c` compiled for a PC (see `sim/`),
                 so they match the keyboard pixel for pixel. Needs gcc, numpy, Pillow.
 
 ## Flash and RAM
 
-Flash on the Pro Micro is the limit (28,672 bytes). This build: 28,594, 78 free (QMK 6edd6171), with a 380-word dictionary filled to the brim on purpose and ranked by how often each mistype is likely per byte (the email key was taken out to make room; asym_eager_defer_pk debounce, no Button layer; WoW reading Game's keys instead of storing a copy, the 36-key layers stored as 36 keys each, LAYER_STATE_8BIT, two GCC size flags in rules.mk and a computed Chordal Hold handedness pay for it).
+Flash on the Pro Micro is the limit (28,672 bytes). This build: 28,598, 74 free (QMK 6edd6171), with a 2,425-word dictionary filled to the brim on purpose and ranked by how often each mistype is likely per byte. The main README says how so many fit. Earlier savings still count: the email key was taken out, asym_eager_defer_pk debounce, no Button layer, WoW reading Game's keys instead of storing a copy, LAYER_STATE_8BIT, and a computed Chordal Hold handedness.
 
-RAM: 1,693 of 2,560 bytes, with a second 512-byte copy of the screen in keymap.c.
+RAM: 1,802 of 2,560 bytes, with a second 512-byte copy of the screen in keymap.c. The stack took another 166 at its deepest in a simulator.
 
 ## Autocorrect space
 
-A dictionary entry costs about 10 to 17 bytes (less once `tools/squeeze.py` has stored shared endings once), and a QMK release has added up to 48. Spare flash goes to the dictionary: the list is ordered most useful first, so when something needs room, cut from the bottom. An RP2040 build uses the 3,496-word autocorrect_dictionary_rp2040.txt instead (about 42 KB of data); autocorrect_data.h picks the list by chip. `tools/make_dictionary.py` builds the RP2040 list; the Pro Micro list is its top.
+A dictionary entry costs about 2.4 bytes on the Pro Micro, and a QMK release has added up to 48. Spare flash goes to the dictionary: the list is ordered most useful first, so when something needs room, cut from the bottom and run `tools/pack_autocorrect.py`. An RP2040 build uses the 3,496-word autocorrect_dictionary_rp2040.txt instead, in QMK's format (about 42 KB of data). `tools/make_dictionary.py` builds the RP2040 list; the Pro Micro list is its top.
 
 ## Screen motion
 

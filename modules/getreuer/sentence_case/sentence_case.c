@@ -53,7 +53,7 @@ enum {
 static uint16_t idle_timer = 0;
 #endif  // SENTENCE_CASE_TIMEOUT > 0
 #if SENTENCE_CASE_BUFFER_SIZE > 1
-static uint16_t key_buffer[SENTENCE_CASE_BUFFER_SIZE] = {0};
+static sentence_case_key_t key_buffer[SENTENCE_CASE_BUFFER_SIZE] = {0};
 #endif  // SENTENCE_CASE_BUFFER_SIZE > 1
 static uint8_t state_history[STATE_HISTORY_SIZE];
 static uint16_t suppress_key = KC_NO;
@@ -169,6 +169,7 @@ bool process_record_sentence_case(uint16_t keycode, keyrecord_t* record) {
 
   switch (keycode) {
     case KC_LCTL ... KC_RGUI:  // Ignore mod keys.
+#ifndef __AVR__  // Local change (cjohnson714): this keymap has none of these, so the Pro Micro skips looking
     case QK_ONE_SHOT_MOD ... QK_ONE_SHOT_MOD_MAX:  // Ignore one-shot mod.
     // Ignore MO, TO, TG, TT, OSL, TL layer switch keys.
     case QK_MOMENTARY ... QK_MOMENTARY_MAX:
@@ -180,6 +181,7 @@ bool process_record_sentence_case(uint16_t keycode, keyrecord_t* record) {
     case QK_TRI_LAYER_LOWER:
     case QK_TRI_LAYER_UPPER:
 #endif  // TRI_LAYER_ENABLE
+#endif  // __AVR__
       return true;
 
 #ifndef NO_ACTION_TAPPING
@@ -217,7 +219,7 @@ bool process_record_sentence_case(uint16_t keycode, keyrecord_t* record) {
     state_history[0] = STATE_INIT;
 #if SENTENCE_CASE_BUFFER_SIZE > 1
     memmove(key_buffer + 1, key_buffer,
-            (SENTENCE_CASE_BUFFER_SIZE - 1) * sizeof(uint16_t));
+            (SENTENCE_CASE_BUFFER_SIZE - 1) * sizeof(key_buffer[0]));
     key_buffer[0] = KC_NO;
 #endif  // SENTENCE_CASE_BUFFER_SIZE > 1
     return true;
@@ -326,12 +328,12 @@ bool process_record_sentence_case(uint16_t keycode, keyrecord_t* record) {
   return true;
 }
 
-bool sentence_case_just_typed_P(const uint16_t* buffer, const uint16_t* pattern,
+bool sentence_case_just_typed_P(const sentence_case_key_t* buffer, const sentence_case_key_t* pattern,
                                 int8_t pattern_len) {
 #if SENTENCE_CASE_BUFFER_SIZE > 1
   buffer += SENTENCE_CASE_BUFFER_SIZE - pattern_len;
   for (int8_t i = 0; i < pattern_len; ++i) {
-    if (buffer[i] != pgm_read_word(pattern + i)) {
+    if (buffer[i] != (sizeof(*pattern) == 1 ? pgm_read_byte(pattern + i) : pgm_read_word(pattern + i))) {
       return false;
     }
   }
@@ -341,7 +343,7 @@ bool sentence_case_just_typed_P(const uint16_t* buffer, const uint16_t* pattern,
 #endif  // SENTENCE_CASE_BUFFER_SIZE > 1
 }
 
-__attribute__((weak)) bool sentence_case_check_ending(const uint16_t* buffer) {
+__attribute__((weak)) bool sentence_case_check_ending(const sentence_case_key_t* buffer) {
 #if SENTENCE_CASE_BUFFER_SIZE >= 5
   // Don't consider the abbreviations "vs." and "etc." to end the sentence.
   if (SENTENCE_CASE_JUST_TYPED(KC_SPC, KC_V, KC_S, KC_DOT) ||

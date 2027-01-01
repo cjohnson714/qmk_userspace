@@ -2,62 +2,74 @@
 """Checks that need no keyboard and no QMK. Run: python3 tests/check.py   (needs gcc)"""
 import pathlib, re, sys, subprocess, tempfile
 
-K = pathlib.Path(__file__).resolve().parent.parent / 'keyboards/lily58/rev1/keymaps/cjohnson714'
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+K = ROOT / 'keyboards/lily58/rev1/keymaps/cjohnson714'
+sys.path[:0] = [str(ROOT / 'tools'), str(K / 'art')]
+import outlines, pack_autocorrect, squeeze
 
-
-def entries(path, pattern):
-    return sorted(re.findall(pattern, path.read_text(), re.M))
+# The RP2040 list fixes these two words typed as one by dropping the second: "thisis" becomes "this". The Pro Micro
+# leaves them alone.
+LOSES_A_WORD = {'liketo', 'thisis', 'forit', 'dealin', 'wasit', 'buthe'}
 
 
 def dictionaries():
-    lists, ordered = {}, {}
-    for board, txt in (('promicro', 'autocorrect_dictionary.txt'), ('rp2040', 'autocorrect_dictionary_rp2040.txt')):
-        ordered[board] = re.findall(r'^([^#\s]\S*)\s*->\s*(.*?)\s*$', (K / txt).read_text(), re.M)
-        lists[board] = sorted(ordered[board])
-        built = entries(K / f'autocorrect_data_{board}.h', r'^//\s+(\S+)\s*->\s*(.*?)\s*$')
-        assert lists[board] == built, f'{txt} changed: regenerate autocorrect_data_{board}.h'
-    typable = [e for e in ordered['rp2040'] if re.fullmatch(r"[a-zI' ]+", e[1])]
-    top = typable[:len(ordered['promicro'])]
-    assert ordered['promicro'] == top, 'the Pro Micro list must be the top of the RP2040 list, in the same order'
-    tool = (K.parents[4] / 'tools/make_dictionary.py').read_text()
+    promicro = pack_autocorrect.read_list()
+    rp2040 = pack_autocorrect.read_list(K / 'autocorrect_dictionary_rp2040.txt')
+    built = sorted(re.findall(r'^//\s+(\S+)\s*->\s*(.*?)\s*$', (K / 'autocorrect_data_rp2040.h').read_text(), re.M))
+    assert sorted(rp2040) == built, 'autocorrect_dictionary_rp2040.txt changed: regenerate autocorrect_data_rp2040.h'
+    packed = pack_autocorrect.unpack(pack_autocorrect.PACKED.read_text())
+    assert sorted(promicro) == sorted(packed), 'autocorrect_dictionary.txt changed: run tools/pack_autocorrect.py'
+    top = [(t, w) for t, w in rp2040 if re.fullmatch(r"[a-zI' ]+", w) and t.strip(':') not in LOSES_A_WORD]
+    assert promicro == top[:len(promicro)], 'the Pro Micro list must be the top of the RP2040 list, in the same order'
+    tool = (ROOT / 'tools/make_dictionary.py').read_text()
     on_purpose = set(re.search(r'ON_PURPOSE = set\("""(.*?)"""', tool, re.S)[1].split())
-    back = sorted(on_purpose & {t.strip(':') for t, _ in lists['rp2040']})
+    back = sorted(on_purpose & {t.strip(':') for t, _ in rp2040})
     assert not back, f'words people type on purpose are being autocorrected: {back}'
-    longest = max(len(t.strip(':')) for t, _ in lists['promicro'])
-    assert longest <= 14, 'cap_history on the Pro Micro holds 16 keys: see manna-harbour_miryoku.c'
-    # keymap.c's small Send String can type only these
-    bad = [c for _, c in lists['promicro'] if not re.fullmatch(r"[a-zI' ]+", c)]
-    assert not bad, f'the Pro Micro cannot type: {bad}'
 
 
 def decodes():
-    """Looks up every typo in the packed bytes the way QMK does, so bad or stale data can't pass."""
-    sys.path.insert(0, str(K.parents[4] / 'tools'))
-    import squeeze
-    for board, txt in (('promicro', 'autocorrect_dictionary.txt'), ('rp2040', 'autocorrect_dictionary_rp2040.txt')):
-        data = squeeze.unpack((K / f'autocorrect_data_{board}.h').read_text())
-        for typo, fix in re.findall(r'^([^#\s]\S*)\s*->\s*(.*?)\s*$', (K / txt).read_text(), re.M):
-            typed = typo.replace(':', ' ')
-            keys = [44 if c == ' ' else 52 if c == "'" else ord(c) - 93 for c in typed]
-            at = 0
-            while keys and not data[at] & 0x80:
-                key = keys.pop()
-                if data[at] & 0x40:  # fork: find this key's link
-                    code = data[at] & 63
-                    while code and code != key:
-                        at += 3
-                        code = data[at]
-                    assert code, f'{txt}: the data does not know {typo}'
-                    at = data[at + 1] | data[at + 2] << 8
-                else:  # chain of keys, then straight on
-                    assert data[at] == key, f'{txt}: the data does not know {typo}'
-                    at += 1 if data[at + 1] else 2
-            assert data[at] & 0x80, f'{txt}: {typo} never fires'
-            # the last key is still unsent when the fix is typed, unless it is the space, which follows it
-            screen = typed[:-1]
-            back = data[at] & 63
-            out = screen[:len(screen) - back] + data[at + 1:data.index(0, at + 1)].decode() + ' ' * (typed[-1] == ' ')
-            assert out.strip() == fix, f'{txt}: {typo} types {out.strip()!r}, not {fix!r}'
+    """Looks up every typo in the RP2040's packed bytes the way QMK does, so bad or stale data can't pass."""
+    txt = 'autocorrect_dictionary_rp2040.txt'
+    data = squeeze.unpack((K / 'autocorrect_data_rp2040.h').read_text())
+    for typo, fix in re.findall(r'^([^#\s]\S*)\s*->\s*(.*?)\s*$', (K / txt).read_text(), re.M):
+        typed = typo.replace(':', ' ')
+        keys = [44 if c == ' ' else 52 if c == "'" else ord(c) - 93 for c in typed]
+        at = 0
+        while keys and not data[at] & 0x80:
+            key = keys.pop()
+            if data[at] & 0x40:  # fork: find this key's link
+                code = data[at] & 63
+                while code and code != key:
+                    at += 3
+                    code = data[at]
+                assert code, f'{txt}: the data does not know {typo}'
+                at = data[at + 1] | data[at + 2] << 8
+            else:  # chain of keys, then straight on
+                assert data[at] == key, f'{txt}: the data does not know {typo}'
+                at += 1 if data[at + 1] else 2
+        assert data[at] & 0x80, f'{txt}: {typo} never fires'
+        # the last key is still unsent when the fix is typed, unless it is the space, which follows it
+        screen = typed[:-1]
+        back = data[at] & 63
+        out = screen[:len(screen) - back] + data[at + 1:data.index(0, at + 1)].decode() + ' ' * (typed[-1] == ' ')
+        assert out.strip() == fix, f'{txt}: {typo} types {out.strip()!r}, not {fix!r}'
+
+
+def autocorrects():
+    """Types every typo on the Pro Micro's list through its real tiny_autocorrect.c on this PC (tiny.S needs the chip)."""
+    U = ROOT / 'users/cjohnson714'
+    words = '\n'.join(f'{pack_autocorrect.drawer(t)} {t.strip(":")} {w}' for t, w in pack_autocorrect.read_list())
+    with tempfile.TemporaryDirectory() as tmp:
+        subprocess.run(['gcc', '-g', '-fsanitize=address,undefined', '-fno-sanitize-recover=undefined', '-w',
+                        f'-I{U}', f'{ROOT}/tests/test_autocorrect.c', '-o', f'{tmp}/autocorrect'], check=True)
+        subprocess.run([f'{tmp}/autocorrect'], input=words, text=True, check=True)
+
+
+def letters():
+    """The Pro Micro's outlines draw the same letters, dot for dot, as the RP2040's font."""
+    art = outlines.ART.read_text()
+    assert outlines.unpack(outlines.PACKED.read_text()) == outlines.letters('BIG', art) + outlines.letters('SMALL', art), \
+        'oled_art.h changed: run art/outlines.py'
 
 
 def screens():
@@ -92,6 +104,8 @@ def keys():
 if __name__ == '__main__':
     dictionaries()
     decodes()
+    autocorrects()
+    letters()
     screens()
     keys()
     print('OK')

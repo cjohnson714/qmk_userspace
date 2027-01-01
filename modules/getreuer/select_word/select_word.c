@@ -130,10 +130,15 @@ static void select_word_in_dir(int8_t dir) {
 
   if (selection_dir == 0) {  // Initial selection.
     send_keyboard_report();
+#ifdef __AVR__  // Local change (cjohnson714): plain taps, so the Pro Micro needs no Send String
+    tap_code((dir < 0) ? KC_LEFT : KC_RGHT);
+    tap_code((dir < 0) ? KC_RGHT : KC_LEFT);
+#else
     send_string_with_delay_P(
         (dir < 0) ? PSTR(SS_TAP(X_LEFT) SS_TAP(X_RGHT))
                   : PSTR(SS_TAP(X_RGHT) SS_TAP(X_LEFT)),
         TAP_CODE_DELAY);
+#endif
   }
 
   register_mods(MOD_BIT_LSHIFT);
@@ -202,9 +207,11 @@ void select_word_register(char action) {
     case 'L':
       select_line(2);
       break;
+#ifndef __AVR__  // Local change (cjohnson714): the keymap has no key for this
     case 'U':
       select_line(-2);
       break;
+#endif
   }
 
 #if SELECT_WORD_TIMEOUT > 0
@@ -219,6 +226,14 @@ void select_word_unregister(void) {
   const uint8_t saved_mods = get_mods();
   clear_all_mods();
 
+#ifdef __AVR__  // Local change (cjohnson714): the same, by hand, and only for the way down
+  if (registered_hotkey == KC_DOWN) {
+    send_keyboard_report();
+    register_code(KC_LSFT);
+    tap_code(KC_END);
+    unregister_code(KC_LSFT);
+  }
+#else
   switch (registered_hotkey) {
     case KC_DOWN:
       // When using line selection to select multiple lines, tap Shift+End (or
@@ -243,6 +258,7 @@ void select_word_unregister(void) {
       set_mods(saved_mods);
       break;
   }
+#endif
 
   set_mods(saved_mods);
   registered_hotkey = KC_NO;

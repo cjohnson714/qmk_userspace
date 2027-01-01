@@ -4,11 +4,9 @@ OLED_ENABLE = yes
 # press is sent the moment the switch closes, but a release only once the switch has stayed open for
 # DEBOUNCE ms (config.h), so a flicker can never turn into a second press.
 DEBOUNCE_TYPE = asym_eager_defer_pk
-# Size: two safe GCC code-generation flags that save ~250 bytes on the Pro Micro (no behaviour change).
-# They are AVR-only, so an RP2040 build (CONVERT_TO=...) leaves them out.
+# Size: GCC settings that come out ~500 bytes smaller on the Pro Micro, found by trying them all. They only change how
+# the compiler writes the same program down. They are AVR-only, so an RP2040 build (CONVERT_TO=...) leaves them out.
 ifeq ($(strip $(CONVERT_TO)),)
-    EXTRAFLAGS += -fno-move-loop-invariants -mstrict-X
-    SEND_STRING_ENABLE = no  # keymap.c has a smaller one
-    VPATH += $(QUANTUM_DIR)/send_string
-    CFLAGS += -include $(KEYMAP_PATH)/send_string_stub.h
+    EXTRAFLAGS += -fno-move-loop-invariants -mstrict-X -fno-tree-ter -fno-code-hoisting -fno-forward-propagate
+    SEND_STRING_ENABLE = no  # Select Word and autocorrect tap their keys themselves there
 endif

@@ -8,6 +8,76 @@
 #include "manna-harbour_miryoku.h"
 #include "keymap_introspection.h"
 
+#ifdef __AVR__
+// The same layers in about half the bytes, by never storing what can be worked out:
+//  - Game (WoW reads it too) is the one full-board table, and its keys are all plain, so a byte each. The
+//    only one that isn't, U_GAME_FN, goes in as KC_TRNS.
+//  - The hand that holds the layer key has the same keys on all five held layers, mirrored, so it is stored once.
+//  - Sym is Num with Shift held, apart from its outer thumb.
+// The checks below stop the build if a keymap edit ever makes one of these untrue.
+// Each table is one hand, outer column first, row by row; HOLE is the outer thumb switch, which types nothing.
+#define HOLE KC_NO
+#define LEFT(K00, K01, K02, K03, K04, K05, K06, K07, K08, K09, K10, K11, K12, K13, K14, K15, K16, K17, K18, K19, K20, K21, K22, K23, K24, K25, K26, K27, K28, K29, N30, N31, K32, K33, K34, K35, K36, K37, N38, N39) \
+    K00, K01, K02, K03, K04, K10, K11, K12, K13, K14, K20, K21, K22, K23, K24, HOLE, K32, K33, K34
+#define RIGHT(K00, K01, K02, K03, K04, K05, K06, K07, K08, K09, K10, K11, K12, K13, K14, K15, K16, K17, K18, K19, K20, K21, K22, K23, K24, K25, K26, K27, K28, K29, N30, N31, K32, K33, K34, K35, K36, K37, N38, N39) \
+    K09, K08, K07, K06, K05, K19, K18, K17, K16, K15, K29, K28, K27, K26, K25, HOLE, K37, K36, K35
+#define HAND(side, ...) side(__VA_ARGS__)
+enum { HAND_KEYS = 19, SOCD_AT = 13 };  // U_SOCD is the one key only Fun has on the holding hand
+
+#define GAME_KEY(k) ((uint16_t)(k) == U_GAME_FN ? KC_TRNS : (k))
+#define GAME_ROWS(a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p, q, r, s, t, u, v, w, x, y, z, A, B, C, D, E, F, G, H, I, J, K, L, M, N, O, P, Q, R, S, T, U, V, W, X, Y, Z, aa, bb, cc, dd, ee, ff) \
+    LAYOUT(a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p, q, r, s, t, u, v, w, x, y, z, A, B, C, D, E, F, G, H, I, J, K, L, M, N, O, P, Q, R, S, T, U, V, W, X, Y, Z, aa, bb, cc, dd, ee, GAME_KEY(ff))
+static const uint8_t PROGMEM game[MATRIX_ROWS][MATRIX_COLS] = U_MACRO_VA_ARGS(GAME_ROWS, MIRYOKU_LAYER_TAP);
+static const uint16_t PROGMEM wide[][HAND_KEYS] = {
+    {HAND(LEFT, MIRYOKU_LAYER_BASE)}, {HAND(RIGHT, MIRYOKU_LAYER_BASE)},
+    {HAND(RIGHT, MIRYOKU_LAYER_NAV)}, {HAND(RIGHT, MIRYOKU_LAYER_MOUSE)},
+    {HAND(LEFT, MIRYOKU_LAYER_NAV)},  // the holding hand, for all five
+};
+static const uint8_t PROGMEM slim[][HAND_KEYS] = {{HAND(LEFT, MIRYOKU_LAYER_NUM)}, {HAND(LEFT, MIRYOKU_LAYER_FUN)}};
+const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {{{0}}};  // QMK wants one; nothing reads it
+
+#define PAIRS19(ok, a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15, a16, a17, a18, b0, b1, b2, b3, b4, b5, b6, b7, b8, b9, b10, b11, b12, b13, b14, b15, b16, b17, b18) \
+    (ok(a0, b0) && ok(a1, b1) && ok(a2, b2) && ok(a3, b3) && ok(a4, b4) && ok(a5, b5) && ok(a6, b6) && ok(a7, b7) && ok(a8, b8) && ok(a9, b9) && \
+     ok(a10, b10) && ok(a11, b11) && ok(a12, b12) && ok(a13, b13) && ok(a14, b14) && ok(a15, b15) && ok(a16, b16) && ok(a17, b17) && ok(a18, b18))
+#define SAME(a, b) ((uint16_t)(a) == (uint16_t)(b))
+#define SAME_BUT_SOCD(a, b) (SAME(a, b) || SAME(b, U_SOCD))
+#define NUMBER_13(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, ...) a13
+#define SHIFTED(s, n) ((s) == ((n) == KC_DOT ? S(KC_9) : (n) ? S(n) : KC_NO))
+#define HOLDS(how, side, ...) _Static_assert(U_MACRO_VA_ARGS(PAIRS19, how, HAND(LEFT, MIRYOKU_LAYER_NAV), HAND(side, __VA_ARGS__)), "Pro Micro: the hand holding a layer must have the same keys on all of them, see `wide` in manna-harbour_miryoku.c")
+HOLDS(SAME, LEFT, MIRYOKU_LAYER_MOUSE);
+HOLDS(SAME, RIGHT, MIRYOKU_LAYER_NUM);
+HOLDS(SAME, RIGHT, MIRYOKU_LAYER_SYM);
+HOLDS(SAME_BUT_SOCD, RIGHT, MIRYOKU_LAYER_FUN);
+_Static_assert(SAME(U_MACRO_VA_ARGS(NUMBER_13, HAND(RIGHT, MIRYOKU_LAYER_FUN)), U_SOCD), "Pro Micro: U_SOCD has moved, see SOCD_AT");
+_Static_assert(U_MACRO_VA_ARGS(PAIRS19, SHIFTED, HAND(LEFT, MIRYOKU_LAYER_SYM), HAND(LEFT, MIRYOKU_LAYER_NUM)), "Pro Micro: Sym must be Num with Shift held, see keymap_key_to_keycode");
+
+uint16_t keymap_key_to_keycode(uint8_t layer, keypos_t key) {
+    uint8_t row = key.row, i;
+    if (layer == U_TAP || layer == U_WOW) {
+        i = pgm_read_byte(&game[row][key.col]);
+        return i == KC_TRNS ? U_GAME_FN : i;
+    }
+    bool right = false;
+    if (row >= MATRIX_ROWS / 2) row -= MATRIX_ROWS / 2, right = true;
+    i = row * 5 + key.col - 6;
+    if (!key.col || i >= HAND_KEYS) return KC_NO;  // the outer keys
+    uint8_t hand = right;
+    if (layer != U_BASE) {
+        if (layer > U_MOUSE) right = !right;  // Nav and Window type with the right hand, the others with the left
+        if (!right) {
+            if (i == SOCD_AT && layer == U_FUN) return U_SOCD;
+            hand = 4;
+        } else if (layer > U_MOUSE) {
+            i = pgm_read_byte(&slim[layer == U_FUN][i]);
+            if (layer != U_SYM || !i) return i;
+            return S(i == KC_DOT ? KC_9 : i);
+        } else {
+            hand = layer - 1;
+        }
+    }
+    return pgm_read_word(&wide[hand][i]);
+}
+#else
 // Game is the one full-board table, and WoW reads it too. The six 36-key layers keep only their 36 keys
 // (keys36, Base first, then Nav to Fun), and U_POS says which of the 36 each switch is: 0 for the outer keys
 // they leave empty (LAYOUT_miryoku, the keymap's config.h). That saves 164 bytes of flash.
@@ -33,6 +103,7 @@ uint16_t keymap_key_to_keycode(uint8_t layer, keypos_t key) {
     if (!i || layer > U_FUN) return KC_NO;
     return pgm_read_word(&keys36[layer ? layer - 2 : 0][i - 1]);
 }
+#endif
 
 static bool alt_tab_held = false;
 static uint16_t alt_tab_timer;
@@ -80,11 +151,15 @@ layer_state_t layer_state_set_user(layer_state_t state) { return locked_layer ? 
 // Sentence Case or Shift gave it. Bit n of cap_history: was the key n presses back a capital?
 // Only letters count, so the shifted quote or bracket before a sentence doesn't hide its capital.
 #ifdef __AVR__
-static uint16_t cap_history;  // the longest Pro Micro typo is 11 letters
+static uint16_t cap_history;  // room for a 14-letter typo, which pack_autocorrect.py checks
 #else
 static uint32_t cap_history;
 #endif
 
+#ifdef __AVR__
+// For tiny_autocorrect.c: was the key `back` presses ago a word's first letter in capitals?
+bool capital_at(uint8_t back) { return (cap_history >> back & 3) == 1; }
+#else
 bool apply_autocorrect(uint8_t backspaces, const char *str, char *typo, char *correct) {
     const char first = pgm_read_byte(str);
     // only a word's first letter: shifted, and the key before it not
@@ -94,6 +169,7 @@ bool apply_autocorrect(uint8_t backspaces, const char *str, char *typo, char *co
     send_string_P(str + 1);
     return false;
 }
+#endif
 
 static uint8_t held_layers;  // bit n: the thumb for layer n is down
 

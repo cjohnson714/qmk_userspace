@@ -46,7 +46,23 @@ The type lives in `keyboards/lily58/rev1/keymaps/cjohnson714/art/`. Run `export.
 
 ## Firmware size
 
-The Pro Micro holds 28,672 bytes, and whatever the code leaves free goes to autocorrect words (`keyboards/lily58/rev1/keymaps/cjohnson714/art/README.md` keeps the count). QMK grows a little with each release, so one day the daily build will say the firmware is too large. When that happens, delete a few words from the bottom of `keyboards/lily58/rev1/keymaps/cjohnson714/autocorrect_dictionary.txt` (the whole list is ordered most useful first), then run `qmk generate-autocorrect-data` on that file with `-o` pointing at `autocorrect_data_promicro.h` next to it and `python3 tools/squeeze.py` on that header. An RP2040 build uses the long list in `autocorrect_dictionary_rp2040.txt` (regenerate and squeeze `autocorrect_data_rp2040.h` the same way). `squeeze.py` stores repeated word endings once, which fits about a fifth more words.
+The Pro Micro holds 28,672 bytes, and whatever the code leaves free goes to autocorrect words (`keyboards/lily58/rev1/keymaps/cjohnson714/art/README.md` keeps the count). QMK grows a little with each release, so one day the daily build will say the firmware is too large. When that happens, first let the tool below put the functions in order again. If that isn't enough, delete a few words from the bottom of `keyboards/lily58/rev1/keymaps/cjohnson714/autocorrect_dictionary.txt` (the whole list is ordered most useful first) and run `python3 tools/pack_autocorrect.py`.
+
+An RP2040 build uses the long list in `autocorrect_dictionary_rp2040.txt`, in QMK's own format. After editing that one, run `qmk generate-autocorrect-data` on it with `-o` pointing at `autocorrect_data_rp2040.h` next to it, then `python3 tools/squeeze.py` on that header, which stores repeated word endings once.
+
+### How 2,425 words fit where 380 did
+
+None of this changes what the keyboard does. It only changes how it is written down, and only on the Pro Micro: the RP2040 build is the same file as before.
+
+- **Words as slips.** A typo isn't stored. Its right word is, plus the slip that makes it, like "swap letters 2 and 3". Everything is then coded so that likely things cost a fraction of a bit. A word takes 2.4 bytes instead of about 10 (`tools/pack_autocorrect.py`, `tools/rans.py`).
+- **Tables in the interrupt vectors.** The first 172 bytes of the chip are a list of 43 places to jump to when something happens. The keyboard uses 6, so the unused ones hold the decoder's tables (`users/cjohnson714/tiny.S`).
+- **Letters as outlines.** The screens' type is stored as how its edges move from column to column and filled with ink as it's drawn, by the same decoder as the words (`art/outlines.py`).
+- **Functions in the right order.** A call to something within 4 KB is 2 bytes shorter, so `tools/order_code.py` shuffles the whole program until nearly every call is short. After a build, run `python3 tools/order_code.py path/to/qmk_firmware/.build/lily58_rev1_cjohnson714` and build again.
+- **Layers that share.** The hand holding a layer has the same keys on all five, and Sym is Num with Shift, so both are stored once. If you change one of those keys on a single layer, the build stops and says so (`users/cjohnson714/manna-harbour_miryoku.c`).
+
+What it costs: looking a word up takes longer, up to 6 ms after a key where it used to be a fraction of one. Across a page of typing that comes to about 0.8 ms a key. Games aren't affected, because they pause Autocorrect.
+
+Three of these lean on details: the interrupt list, the program's own linker script (`users/cjohnson714/tiny.ld`) and the word format. If a QMK update ever needs something they don't allow for, the build fails with a message instead of making a bad file.
 
 Nothing here uses mouse keys, media keys, key overrides, Auto Shift, console or command, and QMK leaves those off. Magic, space cadet and grave escape aren't used either, but QMK turns them on, so `users/cjohnson714/rules.mk` turns them off.
 
@@ -85,10 +101,10 @@ To build locally, run `qmk config user.overlay_dir="$(realpath .)"` in this fold
 
 ## Checks
 
-`python3 tests/check.py` (needs gcc) checks that both autocorrect data files match their word lists and decode to them, that the Pro Micro list is the top of the RP2040 list, that the left screen dims and wakes when it should, and that capitals, layer lock and Alt-Tab behave. The build workflow runs it first, and only the default branch publishes a release.
+`python3 tests/check.py` (needs gcc) checks that both autocorrect data files match their word lists and decode to them, that the Pro Micro list is the top of the RP2040 list, that the Pro Micro's code fixes every word on its list, that its outlines draw the same letters as the RP2040's font, that the left screen dims and wakes when it should, and that capitals, layer lock and Alt-Tab behave. The build workflow runs it first, and only the default branch publishes a release.
 
 ## Autocorrect lists
 
-`tools/make_dictionary.py` builds the RP2040 list from `tools/hand_picked.txt` plus mistakes real typists made. The Pro Micro list is its top. `tools/score_dictionary.py` reports how many held-back mistakes each list fixes. Both read `aalto_summary.json.gz`, made by `tools/aalto_summary.py`; keep your copy, it isn't in the repo.
+`tools/make_dictionary.py` builds the RP2040 list from `tools/hand_picked.txt` plus mistakes real typists made. The Pro Micro list is its top, without six entries that turn two words typed as one into only the first ("thisis" into "this"). `tools/score_dictionary.py` reports how many held-back mistakes each list fixes. Both read `aalto_summary.json.gz`, made by `tools/aalto_summary.py`; keep your copy, it isn't in the repo.
 
 Typing data: Dhakal, Feit, Kristensson and Oulasvirta, "Observations on Typing from 136 Million Keystrokes", CHI 2018.
