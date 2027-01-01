@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Checks that need no keyboard and no QMK. Run: python3 tests/check.py   (needs gcc)"""
-import pathlib, re, subprocess, tempfile
+import pathlib, re, sys, subprocess, tempfile
 
 K = pathlib.Path(__file__).resolve().parent.parent / 'keyboards/lily58/rev1/keymaps/cjohnson714'
 
@@ -28,6 +28,36 @@ def dictionaries():
     # keymap.c's small Send String can type only these
     bad = [c for _, c in lists['promicro'] if not re.fullmatch(r"[a-zI' ]+", c)]
     assert not bad, f'the Pro Micro cannot type: {bad}'
+
+
+def decodes():
+    """Looks up every typo in the packed bytes the way QMK does, so bad or stale data can't pass."""
+    sys.path.insert(0, str(K.parents[4] / 'tools'))
+    import squeeze
+    for board, txt in (('promicro', 'autocorrect_dictionary.txt'), ('rp2040', 'autocorrect_dictionary_rp2040.txt')):
+        data = squeeze.unpack((K / f'autocorrect_data_{board}.h').read_text())
+        for typo, fix in re.findall(r'^([^#\s]\S*)\s*->\s*(.*?)\s*$', (K / txt).read_text(), re.M):
+            typed = typo.replace(':', ' ')
+            keys = [44 if c == ' ' else 52 if c == "'" else ord(c) - 93 for c in typed]
+            at = 0
+            while keys and not data[at] & 0x80:
+                key = keys.pop()
+                if data[at] & 0x40:  # fork: find this key's link
+                    code = data[at] & 63
+                    while code and code != key:
+                        at += 3
+                        code = data[at]
+                    assert code, f'{txt}: the data does not know {typo}'
+                    at = data[at + 1] | data[at + 2] << 8
+                else:  # chain of keys, then straight on
+                    assert data[at] == key, f'{txt}: the data does not know {typo}'
+                    at += 1 if data[at + 1] else 2
+            assert data[at] & 0x80, f'{txt}: {typo} never fires'
+            # the last key is still unsent when the fix is typed, unless it is the space, which follows it
+            screen = typed[:-1]
+            back = data[at] & 63
+            out = screen[:len(screen) - back] + data[at + 1:data.index(0, at + 1)].decode() + ' ' * (typed[-1] == ' ')
+            assert out.strip() == fix, f'{txt}: {typo} types {out.strip()!r}, not {fix!r}'
 
 
 def screens():
@@ -61,6 +91,7 @@ def keys():
 
 if __name__ == '__main__':
     dictionaries()
+    decodes()
     screens()
     keys()
     print('OK')

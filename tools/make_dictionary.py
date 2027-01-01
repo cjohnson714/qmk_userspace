@@ -8,7 +8,7 @@ tools/hand_picked.txt is always kept. The rest are whole-word (":typo:") and mus
 the correction at least 4 times as often as anything else you could have meant by that typing. How often each
 slip happens comes from the Aalto 136M Keystrokes study (Dhakal et al., CHI 2018), boiled down by
 tools/aalto_summary.py. Only its "train" people are used here; tools/score_dictionary.py scores on the others.
-Afterwards, regenerate the data files with qmk generate-autocorrect-data, and copy the top of the list to the
+Afterwards, regenerate the data files with qmk generate-autocorrect-data, run tools/squeeze.py on them, and copy the top of the list to the
 Pro Micro's (tests/check.py checks it)."""
 import gzip, json, os, pathlib, re, sys
 import codespell_lib
@@ -26,6 +26,7 @@ names = {n.strip().lower() for f in modules.glob('@stdlib/datasets-*first-names-
 assert names, 'first-name lists not found'
 # Names, brands, places, abbreviations, slang and real words: people type these on purpose.
 ON_PURPOSE = set("""
+shure helo
 amd ack hsa bak mapp mau noy ihs onr ang abd daa segway serie frm
 foe goof nit jut cassim masia manal japa econo loui thereis therei thelist thinkwe knowif knowi youin willbe willb areyou
 wanto morenow fromit fromaps whatis wheni thatis thatb

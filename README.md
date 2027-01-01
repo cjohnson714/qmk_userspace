@@ -46,7 +46,7 @@ The type lives in `keyboards/lily58/rev1/keymaps/cjohnson714/art/`. Run `export.
 
 ## Firmware size
 
-The Pro Micro holds 28,672 bytes, and whatever the code leaves free goes to autocorrect words (`keyboards/lily58/rev1/keymaps/cjohnson714/art/README.md` keeps the count). QMK grows a little with each release, so one day the daily build will say the firmware is too large. When that happens, delete a few words from the bottom of `keyboards/lily58/rev1/keymaps/cjohnson714/autocorrect_dictionary.txt` (the whole list is ordered most useful first), then run `qmk generate-autocorrect-data` on that file with `-o` pointing at `autocorrect_data_promicro.h` next to it. An RP2040 build uses the long list in `autocorrect_dictionary_rp2040.txt` (regenerate it into `autocorrect_data_rp2040.h` the same way).
+The Pro Micro holds 28,672 bytes, and whatever the code leaves free goes to autocorrect words (`keyboards/lily58/rev1/keymaps/cjohnson714/art/README.md` keeps the count). QMK grows a little with each release, so one day the daily build will say the firmware is too large. When that happens, delete a few words from the bottom of `keyboards/lily58/rev1/keymaps/cjohnson714/autocorrect_dictionary.txt` (the whole list is ordered most useful first), then run `qmk generate-autocorrect-data` on that file with `-o` pointing at `autocorrect_data_promicro.h` next to it and `python3 tools/squeeze.py` on that header. An RP2040 build uses the long list in `autocorrect_dictionary_rp2040.txt` (regenerate and squeeze `autocorrect_data_rp2040.h` the same way). `squeeze.py` stores repeated word endings once, which fits about a fifth more words.
 
 Nothing here uses mouse keys, media keys, key overrides, Auto Shift, console or command, and QMK leaves those off. Magic, space cadet and grave escape aren't used either, but QMK turns them on, so `users/cjohnson714/rules.mk` turns them off.
 
@@ -85,7 +85,7 @@ To build locally, run `qmk config user.overlay_dir="$(realpath .)"` in this fold
 
 ## Checks
 
-`python3 tests/check.py` (needs gcc) checks that both autocorrect data files match their word lists, that the Pro Micro list is the top of the RP2040 list, that the left screen dims and wakes when it should, and that capitals, layer lock and Alt-Tab behave. The build workflow runs it first, and only the default branch publishes a release.
+`python3 tests/check.py` (needs gcc) checks that both autocorrect data files match their word lists and decode to them, that the Pro Micro list is the top of the RP2040 list, that the left screen dims and wakes when it should, and that capitals, layer lock and Alt-Tab behave. The build workflow runs it first, and only the default branch publishes a release.
 
 ## Autocorrect lists
 

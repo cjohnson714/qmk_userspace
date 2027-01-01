@@ -370,7 +370,6 @@ enviroment           -> environment
 :suprise:            -> surprise
 :shee:               -> she
 :hadnt:              -> hadn't
-:shure:              -> sure
 :mosr:               -> most
 :agter:              -> after
 :whil:               -> while
@@ -379,7 +378,6 @@ enviroment           -> environment
 :whch                -> which
 :waws:               -> was
 :andf:               -> and
-:helo:               -> help
 :childre:            -> children
 :thik:               -> think
 :theie:              -> their
