@@ -23,6 +23,8 @@ def dictionaries():
     on_purpose = set(re.search(r'ON_PURPOSE = set\("""(.*?)"""', tool, re.S)[1].split())
     back = sorted(on_purpose & {t.strip(':') for t, _ in lists['rp2040']})
     assert not back, f'words people type on purpose are being autocorrected: {back}'
+    longest = max(len(t.strip(':')) for t, _ in lists['promicro'])
+    assert longest <= 14, 'cap_history on the Pro Micro holds 16 keys: see manna-harbour_miryoku.c'
     # keymap.c's small Send String can type only these
     bad = [c for _, c in lists['promicro'] if not re.fullmatch(r"[a-zI' ]+", c)]
     assert not bad, f'the Pro Micro cannot type: {bad}'

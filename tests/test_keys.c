@@ -6,7 +6,7 @@
 #include <string.h>
 
 // keycodes: only their ranges matter here
-enum { KC_NO, KC_A = 4, KC_D = 7, KC_E, KC_F, KC_H = 11, KC_S = 22, KC_T, KC_W = 26, KC_Y = 28, KC_BSPC = 42,
+enum { KC_NO, KC_A = 4, KC_D = 7, KC_E, KC_F, KC_H = 11, KC_S = 22, KC_T, KC_W = 26, KC_Y = 28, KC_Z, KC_QUOT = 52, KC_BSPC = 42,
        KC_TAB, KC_SPC, KC_SLSH = 56, KC_CAPS, KC_LALT = 0xE2, AC_TOGG = 0x7000, CW_TOGG, SAFE_RANGE = 0x7E40 };
 #define S(k) (0x200 | (k))
 #define LT(layer, k) (0x4000 | (layer) << 8 | (k))
@@ -77,7 +77,7 @@ static const char *corrected(const char *typed, uint8_t back, const char *fix) {
     tap(KC_SPC), screen[length++] = ' ';
     for (const char *c = typed; *c; c++) {
         weak_mods = *c < 'a' ? MOD_BIT(0xE1) : 0;  // as Sentence Case does
-        tap(KC_A + (*c | 32) - 'a'), screen[length++] = *c;
+        tap(*c == '"' ? KC_QUOT : KC_A + (*c | 32) - 'a'), screen[length++] = *c;
     }
     weak_mods = 0;
     tap(KC_SPC);
@@ -95,6 +95,7 @@ int main(void) {
     assert(!strcmp(corrected("yhe", 3, "the"), "the"));
     assert(!strcmp(corrected("Teh", 2, "he"), "The"));
     assert(!strcmp(corrected("TEH", 2, "he"), "The"));
+    assert(!strcmp(corrected("\"Yhe", 3, "the"), "\"The"));  // a sentence that opens with a quote
 
     // unlocking a layer while its thumb is held keeps the layer until the thumb lets go
     const uint16_t thumb = LT(U_NAV, KC_SPC);

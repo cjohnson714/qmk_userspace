@@ -77,7 +77,8 @@ uint8_t locked_layer;  // the held layer a double tap of the inner index keeps o
 layer_state_t layer_state_set_user(layer_state_t state) { return locked_layer ? state | (layer_state_t)1 << locked_layer : state; }
 
 // Autocorrect retypes in lowercase, so a fix to the first letter ("Yhe" -> "the") would lose the capital that
-// Sentence Case or Shift gave it. Bit n of cap_history: was the key n presses back typed with Shift?
+// Sentence Case or Shift gave it. Bit n of cap_history: was the key n presses back a capital?
+// Only letters count, so the shifted quote or bracket before a sentence doesn't hide its capital.
 #ifdef __AVR__
 static uint16_t cap_history;  // the longest Pro Micro typo is 11 letters
 #else
@@ -108,7 +109,7 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
     }
     if (record->event.pressed) {
         if (typed == KC_BSPC) cap_history >>= 1;
-        else if (typed) cap_history = cap_history << 1 | !!((get_mods() | get_weak_mods()) & MOD_MASK_SHIFT);
+        else if (typed) cap_history = cap_history << 1 | (typed >= KC_A && typed <= KC_Z && (get_mods() | get_weak_mods()) & MOD_MASK_SHIFT);
     }
     static uint16_t dt_key, dt_at;
     if (keycode == U_GAME_FN) {  // game thumb: hold for Fun, double-tap for Qwerty

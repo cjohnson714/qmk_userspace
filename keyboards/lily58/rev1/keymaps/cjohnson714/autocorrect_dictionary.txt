@@ -322,3 +322,5 @@ begining             -> beginning
 :youu:               -> you
 :goood:              -> good
 :jst:                -> just
+:alsi:               -> also
+:betwen              -> between
